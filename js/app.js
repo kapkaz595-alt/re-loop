@@ -1,0 +1,748 @@
+(() => {
+  'use strict';
+
+  const C = window.RELOOP_CONFIG;
+  const LS = { LANG: 'reloop_lang', CRED: 'reloop_cred' };
+  const MAIN_CITIES = CITIES.slice(0, 8).map(c => c[0]);
+  const PHONE_IN_TEXT = /(\d[\s().-]?){10,}/;
+  const PHONE_OK = /^\+?[0-9][0-9 ()-]{8,18}[0-9]$/;
+
+  const $ = id => document.getElementById(id);
+
+  const state = {
+    lang: 'kk',
+    cred: null,          // {id, secret}
+    tickets: null,
+    tab: 'market',
+    market: [],
+    marketOffset: 0,
+    marketDone: false,
+    marketSeq: 0,
+    sentByItem: {},      // item_id -> request
+    myItems: [],
+    sent: [],
+    draft: [],           // [{blob, url}]
+    selectedPreset: 0,
+    replyReqId: null,
+    secretVisible: false
+  };
+
+  // ---------------- 工具 ----------------
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function t(key, vars) {
+    let s = (I18N[state.lang] && I18N[state.lang][key]) || I18N.kk[key] || key;
+    if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function cityName(code, custom) {
+    if (code === 'other' && custom) return custom;
+    const idx = { kk: 1, ru: 2, zh: 3 }[state.lang];
+    const c = CITIES.find(x => x[0] === code);
+    return c ? c[idx] : (custom || code);
+  }
+
+  function locText(it) {
+    const c = cityName(it.city, it.city_custom);
+    return it.spot ? c + ' · ' + it.spot : c;
+  }
+
+  function price(n) {
+    return Number(n).toLocaleString('ru-RU') + ' ₸';
+  }
+
+  function telHref(p) { return 'tel:' + String(p).replace(/[^\d+]/g, ''); }
+
+  function waHref(p) { return 'https://wa.me/' + String(p).replace(/\D/g, ''); }
+
+  function safeImg(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+      ta.remove();
+    }
+    toast(t('copied'));
+  }
+
+  function showModal(id) { $(id).classList.add('show'); }
+  function hideModal(id) { $(id).classList.remove('show'); }
+
+  // ---------------- 接口 ----------------
+  function headers() {
+    const h = { 'Content-Type': 'application/json', apikey: C.SUPABASE_ANON_KEY };
+    if (C.SUPABASE_ANON_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + C.SUPABASE_ANON_KEY;
+    return h;
+  }
+
+  async function rpc(name, params) {
+    const r = await fetch(C.SUPABASE_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST', headers: headers(), body: JSON.stringify(params || {})
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  function authParams(extra) {
+    if (!state.cred) throw new Error('NO_CRED');
+    return Object.assign({ p_id: state.cred.id, p_secret: state.cred.secret }, extra || {});
+  }
+
+  // 统一处理账号错误；返回 true 表示有错误已处理
+  function handleErr(res) {
+    if (!res || !res.error) return false;
+    const map = {
+      LOCKED: 'locked', RATE_LIMIT: 'rateLimit', LIMIT: 'limitPublish',
+      PHONE_IN_TEXT: 'phoneInText', BAD_PHONE: 'badPhone', NO_TICKETS: 'noTickets',
+      BAD_INPUT: 'needTitlePrice', AUTH: 'recoverBad'
+    };
+    toast(t(map[res.error] || 'netError'));
+    return true;
+  }
+
+  // ---------------- 地区 ----------------
+  async function checkGeo() {
+    try {
+      const ctrl = new AbortController();
+      setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(C.WORKER_URL + '/geo', { signal: ctrl.signal });
+      const d = await r.json();
+      return d.allowed !== false;
+    } catch (e) {
+      return true; // 网络问题不拦截
+    }
+  }
+
+  // ---------------- 账号 ----------------
+  function saveCred(c) {
+    state.cred = c;
+    lsSet(LS.CRED, JSON.stringify({ id: c.id, secret: c.secret }));
+  }
+
+  async function newProfile() {
+    const res = await rpc('create_profile');
+    if (res.error) { handleErr(res); throw new Error(res.error); }
+    saveCred({ id: res.id, secret: res.secret });
+    state.tickets = res.tickets;
+  }
+
+  async function ensureAccount() {
+    let c = null;
+    try { c = JSON.parse(lsGet(LS.CRED)); } catch (e) {}
+    if (c && c.id && c.secret) {
+      state.cred = c;
+      const res = await rpc('me', authParams());
+      if (!res.error) { state.tickets = res.tickets; return; }
+      if (res.error === 'LOCKED') { toast(t('locked')); return; }
+    }
+    await newProfile();
+  }
+
+  function renderAccount() {
+    if (!state.cred) return;
+    $('headerUserId').textContent = state.cred.id;
+    $('modalUserId').textContent = state.cred.id;
+    $('modalTickets').textContent = state.tickets == null ? '–' : state.tickets;
+    $('modalSecretCode').textContent = state.secretVisible ? state.cred.secret : '••••••';
+    $('toggleSecretBtn').textContent = state.secretVisible ? t('hide') : t('show');
+  }
+
+  async function recover() {
+    const id = $('recoverId').value.trim().toUpperCase();
+    const code = $('recoverCode').value.trim().toUpperCase();
+    if (!/^U\d{5,6}$/.test(id) || code.length !== 6) return toast(t('recoverBad'));
+    const btn = $('recoverBtn');
+    btn.disabled = true;
+    try {
+      const res = await rpc('me', { p_id: id, p_secret: code });
+      if (res.error) return toast(res.error === 'LOCKED' ? t('locked') : t('recoverBad'));
+      saveCred({ id: res.id, secret: code });
+      state.tickets = res.tickets;
+      $('recoverId').value = '';
+      $('recoverCode').value = '';
+      state.secretVisible = false;
+      renderAccount();
+      hideModal('accountModal');
+      toast(t('recoverOk', { id: res.id }));
+      await refreshMineData();
+      renderMarketGrid();
+    } catch (e) {
+      toast(t('netError'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function switchNewId() {
+    if (!confirm(t('confirmNewId'))) return;
+    try {
+      await newProfile();
+      state.secretVisible = false;
+      renderAccount();
+      hideModal('accountModal');
+      toast(t('newIdOk', { id: state.cred.id }));
+      await refreshMineData();
+      renderMarketGrid();
+    } catch (e) {
+      if (e.message !== 'RATE_LIMIT') toast(t('netError'));
+    }
+  }
+
+  // ---------------- 语言 ----------------
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    $('langSelect').value = state.lang;
+
+    const fSel = $('cityFilter');
+    const fVal = fSel.value;
+    fSel.innerHTML = `<option value="">${esc(t('allKz'))}</option>` +
+      CITIES.filter(c => MAIN_CITIES.includes(c[0]) || c[0] === 'other')
+        .map(c => `<option value="${c[0]}">${esc(cityName(c[0]))}</option>`).join('');
+    fSel.value = fVal;
+
+    const pSel = $('pubCity');
+    const pVal = pSel.value || 'astana';
+    pSel.innerHTML = CITIES.map(c => `<option value="${c[0]}">${esc(cityName(c[0]))}</option>`).join('');
+    pSel.value = pVal;
+
+    renderPhotoSlots();
+    renderAccount();
+    renderMarketGrid();
+    renderMine();
+  }
+
+  // ---------------- 标签页 ----------------
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll('.tab-item').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+    ['market', 'publish', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
+    window.scrollTo({ top: 0 });
+    if (tab === 'mine') refreshMineData();
+  }
+
+  // ---------------- 广场 ----------------
+  async function loadMarket(reset) {
+    const seq = ++state.marketSeq;
+    if (reset) { state.market = []; state.marketOffset = 0; state.marketDone = false; }
+    const grid = $('marketGrid');
+    if (reset) grid.innerHTML = `<div class="center-note"><div class="spinner"></div>${esc(t('loading'))}</div>`;
+    $('loadMoreBtn').disabled = true;
+    try {
+      const rows = await rpc('get_market', {
+        p_city: $('cityFilter').value,
+        p_kw: $('searchInput').value.trim(),
+        p_offset: state.marketOffset
+      });
+      if (seq !== state.marketSeq) return;
+      state.market = state.market.concat(rows);
+      state.marketOffset += rows.length;
+      state.marketDone = rows.length < 20;
+      renderMarketGrid();
+    } catch (e) {
+      if (seq !== state.marketSeq) return;
+      grid.innerHTML = `<div class="center-note">${esc(t('netError'))}</div>`;
+    } finally {
+      $('loadMoreBtn').disabled = false;
+    }
+  }
+
+  function renderMarketGrid() {
+    const grid = $('marketGrid');
+    if (state.marketSeq === 0) return;
+    if (!state.market.length) {
+      grid.innerHTML = `
+        <div class="center-note">
+          <div style="font-size:30px;margin-bottom:6px;">🔍</div>
+          <div style="font-size:14px;font-weight:700;">${esc(t('emptyMarket'))}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t('emptyMarketSub'))}</div>
+        </div>`;
+      $('loadMoreBtn').classList.add('hidden');
+      return;
+    }
+    grid.innerHTML = state.market.map(it => {
+      const img = safeImg(it.photos && it.photos[0]);
+      const n = (it.photos || []).length;
+      return `
+        <div class="item-card" data-item="${esc(it.id)}">
+          <div class="item-thumb">
+            ${img ? `<img src="${esc(img)}" alt="" loading="lazy" />` : '<span class="thumb-placeholder">📦</span>'}
+            ${n > 1 ? `<span class="photo-count-tag">${n} 📷</span>` : ''}
+          </div>
+          <div class="item-body">
+            <div class="item-title">${esc(it.title)}</div>
+            <div>
+              <div class="item-price">${price(it.price)}</div>
+              <div class="item-meta">
+                <span class="item-loc">📍 ${esc(locText(it))}</span>
+                ${state.sentByItem[it.id] ? '<span>✉️</span>' : ''}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+    $('loadMoreBtn').classList.toggle('hidden', state.marketDone);
+  }
+
+  // ---------------- 详情 / 买家请求 ----------------
+  function openItemDetail(itemId) {
+    const it = state.market.find(x => x.id === itemId);
+    if (!it) return;
+    const me = state.cred && state.cred.id;
+    const req = state.sentByItem[it.id];
+    const presets = PRESETS[state.lang];
+    const photos = (it.photos || []).map(safeImg).filter(Boolean);
+
+    let action = '';
+    if (it.owner_id === me) {
+      action = `
+        <div class="secret-box" style="text-align:center;margin-top:12px;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${esc(t('ownItem'))}</div>
+          <button type="button" class="btn btn-primary" data-act="goMine">${esc(t('goMine'))}</button>
+        </div>`;
+    } else if (req && req.seller_phone) {
+      action = `
+        <div class="secret-box" style="background:var(--green-bg);border-color:#B7EB8F;margin-top:12px;">
+          <div style="font-size:12px;color:var(--green);font-weight:800;">${esc(t('sellerAgreed'))}</div>
+          <div style="font-size:20px;font-weight:900;color:#14532D;margin:6px 0 10px;">📞 ${esc(req.seller_phone)}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <a href="${esc(telHref(req.seller_phone))}" class="btn btn-green" style="text-decoration:none;">${esc(t('callNow'))}</a>
+            <a href="${esc(waHref(req.seller_phone))}" target="_blank" rel="noopener" class="btn btn-outline" style="text-decoration:none;">WhatsApp</a>
+            <button type="button" class="btn btn-outline" data-copy="${esc(req.seller_phone)}">${esc(t('copy'))}</button>
+          </div>
+        </div>`;
+    } else if (req) {
+      action = `
+        <div class="secret-box" style="background:var(--orange-bg);border-color:#FFD591;margin-top:12px;">
+          <div style="font-size:13px;font-weight:800;color:var(--orange);">${esc(t('reqSentWait'))}</div>
+          <div style="font-size:12px;color:var(--sub);margin-top:4px;">${esc(t('yourMsg', { m: presets[req.preset] }))}</div>
+        </div>`;
+    } else {
+      state.selectedPreset = 0;
+      action = `
+        <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+          <div style="font-size:13px;font-weight:800;margin-bottom:4px;">${esc(t('choosePreset'))}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">${esc(t('choosePresetSub'))}</div>
+          ${presets.map((m, i) => `<button type="button" class="preset-chip ${i === 0 ? 'selected' : ''}" data-preset="${i}">${esc(m)}</button>`).join('')}
+          <button type="button" class="btn btn-primary" style="margin-top:4px;" data-act="sendReq" data-id="${esc(it.id)}">${esc(t('requestBtn'))}</button>
+        </div>`;
+    }
+
+    $('itemModalBody').innerHTML = `
+      <div class="modal-header">
+        <strong>${esc(t('detail'))}</strong>
+        <button type="button" class="close-btn" data-close="itemModal">✕</button>
+      </div>
+      ${photos.length ? `<div class="gallery">${photos.map(src => `<img src="${esc(src)}" alt="" />`).join('')}</div>` : ''}
+      <div style="font-size:22px;font-weight:900;color:var(--primary);">${price(it.price)}</div>
+      <div style="font-size:16px;font-weight:800;margin:4px 0;">${esc(it.title)}</div>
+      <div style="font-size:12px;color:var(--sub);margin-bottom:10px;">📍 ${esc(locText(it))} · ${esc(t('seller'))} ${esc(it.owner_id)}</div>
+      <p style="font-size:13.5px;line-height:1.55;background:var(--bg);padding:10px 12px;border-radius:10px;white-space:pre-wrap;">${esc(it.descr || t('noDesc'))}</p>
+      ${action}`;
+    showModal('itemModal');
+  }
+
+  async function sendRequest(itemId, btn) {
+    btn.disabled = true;
+    try {
+      const res = await rpc('send_request', authParams({ p_item: itemId, p_preset: state.selectedPreset }));
+      if (res.error === 'LIMIT') return toast(t('reqLimit'));
+      if (res.error === 'NOT_FOUND') { hideModal('itemModal'); return loadMarket(true); }
+      if (handleErr(res)) return;
+      toast(t('reqOk'));
+      state.sentByItem[itemId] = { item_id: itemId, preset: state.selectedPreset, seller_phone: null };
+      openItemDetail(itemId);
+      renderMarketGrid();
+      refreshMineData();
+    } catch (e) {
+      toast(t('netError'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------------- 发布 ----------------
+  function renderPhotoSlots() {
+    $('photoLabel').textContent = t('photos', { n: state.draft.length });
+    let html = state.draft.map((p, i) => `
+      <div class="photo-slot" data-remove="${i}">
+        <img src="${p.url}" alt="" />
+        <span class="photo-del-badge">✕</span>
+      </div>`).join('');
+    if (state.draft.length < 5) {
+      html += `<div class="photo-slot" data-act="addPhoto"><span style="font-size:16px;">+</span><span>${esc(t('add'))}</span></div>`;
+    }
+    $('photoGrid').innerHTML = html;
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const max = 1280;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (w > max || h > max) {
+          const s = max / Math.max(w, h);
+          w = Math.round(w * s); h = Math.round(h * s);
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const done = b => b ? resolve(b) : reject(new Error('blob'));
+        cv.toBlob(b => {
+          if (b && b.type === 'image/webp') return done(b);
+          cv.toBlob(done, 'image/jpeg', 0.82);
+        }, 'image/webp', 0.8);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+      img.src = url;
+    });
+  }
+
+  async function handlePhotos(e) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (state.draft.length + files.length > 5) toast(t('max5'));
+    for (const f of files.slice(0, 5 - state.draft.length)) {
+      try {
+        const blob = await compressImage(f);
+        state.draft.push({ blob, url: URL.createObjectURL(blob) });
+        renderPhotoSlots();
+      } catch (err) {
+        toast(t('imgFail'));
+      }
+    }
+  }
+
+  async function uploadPhoto(blob) {
+    const r = await fetch(C.WORKER_URL + '/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type, 'X-User-Id': state.cred.id, 'X-Secret': state.cred.secret },
+      body: blob
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) throw new Error(d.error || 'upload');
+    return d.url;
+  }
+
+  async function submitItem() {
+    const title = $('pubTitle').value.trim();
+    const priceVal = Math.floor(Number($('pubPrice').value));
+    const city = $('pubCity').value;
+    const custom = $('pubCustomCity').value.trim();
+    const spot = $('pubSpot').value.trim();
+    const desc = $('pubDesc').value.trim();
+
+    if (title.length < 2 || !priceVal || priceVal <= 0) return toast(t('needTitlePrice'));
+    if (city === 'other' && !custom) return toast(t('needCustomCity'));
+    if (PHONE_IN_TEXT.test(title + ' ' + desc + ' ' + spot)) return toast(t('phoneInText'));
+
+    const btn = $('publishBtn');
+    btn.disabled = true;
+    try {
+      const urls = [];
+      for (let i = 0; i < state.draft.length; i++) {
+        btn.textContent = t('uploading', { a: i + 1, b: state.draft.length });
+        urls.push(await uploadPhoto(state.draft[i].blob));
+      }
+      btn.textContent = t('publishing');
+      const res = await rpc('create_item', authParams({
+        p_title: title, p_price: priceVal, p_city: city,
+        p_city_custom: city === 'other' ? custom : null,
+        p_spot: spot, p_descr: desc, p_photos: urls
+      }));
+      if (handleErr(res)) return;
+
+      ['pubTitle', 'pubPrice', 'pubSpot', 'pubCustomCity', 'pubDesc'].forEach(id => { $(id).value = ''; });
+      state.draft.forEach(p => URL.revokeObjectURL(p.url));
+      state.draft = [];
+      renderPhotoSlots();
+      toast(t('publishOk'));
+      switchTab('mine');
+    } catch (e) {
+      toast(e.message === 'REGION' ? t('geoTitle') : t('netError'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t('publishBtn');
+    }
+  }
+
+  // ---------------- 我的 ----------------
+  async function refreshMineData() {
+    if (!state.cred) return;
+    try {
+      const [a, b] = await Promise.all([rpc('my_items', authParams()), rpc('my_sent', authParams())]);
+      if (a.error || b.error) return;
+      state.myItems = a.items;
+      state.sent = b.items;
+      state.sentByItem = {};
+      state.sent.forEach(r => { state.sentByItem[r.item_id] = r; });
+      renderMine();
+    } catch (e) { /* 静默 */ }
+  }
+
+  function renderMine() {
+    const presets = PRESETS[state.lang];
+    const el = $('myItemsList');
+    if (!state.myItems.length) {
+      el.innerHTML = `<div style="font-size:13px;color:var(--sub);padding:10px 0;">${esc(t('noMyItems'))}</div>`;
+    } else {
+      el.innerHTML = state.myItems.map(it => {
+        const img = safeImg(it.photos && it.photos[0]);
+        const reqs = it.requests || [];
+        return `
+          <div style="border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;">
+            <div class="mine-row">
+              ${img ? `<img class="mine-thumb" src="${esc(img)}" alt="" />` : '<div class="mine-thumb"></div>'}
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <strong style="font-size:14px;line-height:1.35;">${esc(it.title)}</strong>
+                  <span class="badge badge-green">${esc(t('statusLive'))}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--primary);font-weight:800;margin:5px 0;">
+                  ${price(it.price)}
+                  <span style="color:var(--sub);font-weight:500;"> · 📍 ${esc(locText(it))}</span>
+                </div>
+              </div>
+            </div>
+            ${reqs.length ? reqs.map(r => `
+              <div style="background:var(--bg);padding:9px 10px;border-radius:10px;margin-top:8px;border:1px solid #ECEEF2;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;gap:6px;">
+                  <span>${esc(t('buyerAsks', { id: r.buyer_id }))}</span>
+                  ${r.seller_phone ? `<span style="color:var(--green);">${esc(t('responded'))}</span>` : `<span style="color:var(--orange);">${esc(t('pending'))}</span>`}
+                </div>
+                <div style="font-size:12.5px;margin:4px 0 6px;">«${esc(presets[r.preset])}»</div>
+                ${r.seller_phone
+                  ? `<div style="font-size:12.5px;color:var(--green);font-weight:800;">${esc(t('youGave', { p: r.seller_phone }))}</div>`
+                  : `<button type="button" class="btn btn-primary btn-sm" data-reply="${esc(r.id)}">${esc(t('agreeBtn'))}</button>`}
+              </div>`).join('')
+              : `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">${esc(t('noReqs'))}</div>`}
+            <div style="text-align:right;margin-top:6px;">
+              <button type="button" class="btn-ghost-danger" data-del="${esc(it.id)}">${esc(t('deleteItem'))}</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    const sEl = $('mySentRequestsList');
+    if (!state.sent.length) {
+      sEl.innerHTML = `<div style="font-size:13px;color:var(--sub);padding:10px 0;">${esc(t('noSent'))}</div>`;
+    } else {
+      sEl.innerHTML = state.sent.map(r => `
+        <div style="border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:8px;">
+          <div style="font-size:13.5px;font-weight:800;">${esc(r.title)} <span style="color:var(--primary);">${price(r.price)}</span></div>
+          <div style="font-size:12px;color:var(--sub);margin:4px 0 6px;">${esc(t('mySentMsg', { m: presets[r.preset] }))}</div>
+          ${r.seller_phone ? `
+            <div style="background:var(--green-bg);padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:13px;color:#14532D;font-weight:800;">${esc(t('sellerPhone', { p: r.seller_phone }))}</span>
+              <span style="display:flex;gap:6px;">
+                <a href="${esc(telHref(r.seller_phone))}" class="btn btn-green btn-sm" style="width:auto;text-decoration:none;">${esc(t('call'))}</a>
+                <a href="${esc(waHref(r.seller_phone))}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none;">WhatsApp</a>
+              </span>
+            </div>` : `<span class="badge badge-orange">${esc(t('waitSeller'))}</span>`}
+        </div>`).join('');
+    }
+
+    const unanswered = state.myItems.reduce((n, it) => n + (it.requests || []).filter(r => !r.seller_phone).length, 0);
+    setBadge(unanswered);
+  }
+
+  function setBadge(n) {
+    const b = $('reqBadge');
+    b.textContent = n;
+    b.classList.toggle('hidden', !n);
+  }
+
+  async function pollUnread() {
+    if (!state.cred || document.hidden) return;
+    try {
+      const res = await rpc('unread_count', authParams());
+      if (res.error) return;
+      const known = state.myItems.reduce((n, it) => n + (it.requests || []).filter(r => !r.seller_phone).length, 0);
+      if (res.count !== known) {
+        if (state.tab === 'mine') await refreshMineData(); else setBadge(res.count);
+      }
+    } catch (e) {}
+  }
+
+  async function deleteItem(id) {
+    if (!confirm(t('confirmDelete'))) return;
+    try {
+      const res = await rpc('delete_item', authParams({ p_item: id }));
+      if (handleErr(res)) return;
+      toast(t('deleted'));
+      state.market = state.market.filter(x => x.id !== id);
+      renderMarketGrid();
+      refreshMineData();
+    } catch (e) { toast(t('netError')); }
+  }
+
+  function openReply(reqId) {
+    state.replyReqId = reqId;
+    const last = lsGet('reloop_last_phone');
+    $('sellerPhoneInput').value = last || '+7 ';
+    showModal('replyPhoneModal');
+  }
+
+  async function confirmReply() {
+    const phone = $('sellerPhoneInput').value.trim();
+    if (!PHONE_OK.test(phone)) return toast(t('badPhone'));
+    const btn = $('replyConfirmBtn');
+    btn.disabled = true;
+    try {
+      const res = await rpc('respond_request', authParams({ p_req: state.replyReqId, p_phone: phone }));
+      if (handleErr(res)) return;
+      lsSet('reloop_last_phone', phone);
+      state.tickets = res.tickets;
+      renderAccount();
+      hideModal('replyPhoneModal');
+      toast(t('replyOk'));
+      refreshMineData();
+    } catch (e) {
+      toast(t('netError'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------------- 事件 ----------------
+  function bind() {
+    $('langSelect').addEventListener('change', e => {
+      state.lang = e.target.value;
+      lsSet(LS.LANG, state.lang);
+      applyLang();
+    });
+
+    document.querySelectorAll('.tab-item').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.tab)));
+
+    let searchTimer;
+    $('searchInput').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadMarket(true), 350);
+    });
+    $('cityFilter').addEventListener('change', () => loadMarket(true));
+    $('loadMoreBtn').addEventListener('click', () => loadMarket(false));
+
+    $('marketGrid').addEventListener('click', e => {
+      const card = e.target.closest('[data-item]');
+      if (card) openItemDetail(card.dataset.item);
+    });
+
+    $('pubCity').addEventListener('change', e => {
+      $('pubCustomCity').classList.toggle('hidden', e.target.value !== 'other');
+    });
+    $('photoInput').addEventListener('change', handlePhotos);
+    $('photoGrid').addEventListener('click', e => {
+      const rm = e.target.closest('[data-remove]');
+      if (rm) {
+        const p = state.draft.splice(Number(rm.dataset.remove), 1)[0];
+        if (p) URL.revokeObjectURL(p.url);
+        return renderPhotoSlots();
+      }
+      if (e.target.closest('[data-act="addPhoto"]')) $('photoInput').click();
+    });
+    $('publishBtn').addEventListener('click', submitItem);
+
+    $('view-mine').addEventListener('click', e => {
+      const r = e.target.closest('[data-reply]');
+      if (r) return openReply(r.dataset.reply);
+      const d = e.target.closest('[data-del]');
+      if (d) return deleteItem(d.dataset.del);
+    });
+    $('replyConfirmBtn').addEventListener('click', confirmReply);
+
+    $('itemModalBody').addEventListener('click', e => {
+      const chip = e.target.closest('[data-preset]');
+      if (chip) {
+        document.querySelectorAll('#itemModalBody .preset-chip').forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        state.selectedPreset = Number(chip.dataset.preset);
+        return;
+      }
+      const act = e.target.closest('[data-act]');
+      if (act && act.dataset.act === 'sendReq') return sendRequest(act.dataset.id, act);
+      if (act && act.dataset.act === 'goMine') { hideModal('itemModal'); return switchTab('mine'); }
+      const cp = e.target.closest('[data-copy]');
+      if (cp) copyText(cp.dataset.copy);
+    });
+
+    $('idPill').addEventListener('click', () => {
+      state.secretVisible = false;
+      renderAccount();
+      showModal('accountModal');
+    });
+    $('toggleSecretBtn').addEventListener('click', () => {
+      state.secretVisible = !state.secretVisible;
+      renderAccount();
+    });
+    $('copySecretBtn').addEventListener('click', () => {
+      copyText('RE-LOOP ID: ' + state.cred.id + '\nCode: ' + state.cred.secret);
+    });
+    $('recoverBtn').addEventListener('click', recover);
+    $('newIdBtn').addEventListener('click', switchNewId);
+
+    document.querySelectorAll('.modal-mask').forEach(m => {
+      m.addEventListener('click', e => {
+        if (e.target === m) hideModal(m.id);
+        const c = e.target.closest('[data-close]');
+        if (c) hideModal(c.dataset.close);
+      });
+    });
+
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollUnread(); });
+    setInterval(pollUnread, 45000);
+  }
+
+  // ---------------- 启动 ----------------
+  async function boot() {
+    const saved = lsGet(LS.LANG);
+    state.lang = I18N[saved] ? saved : 'kk';
+    bind();
+    applyLang();
+
+    if (!(await checkGeo())) {
+      $('appShell').classList.add('hidden');
+      $('geoBlockedView').classList.remove('hidden');
+      return;
+    }
+
+    try {
+      await ensureAccount();
+    } catch (e) {
+      toast(t('netError'));
+    }
+    renderAccount();
+    $('bootView').classList.add('hidden');
+    $('view-market').classList.remove('hidden');
+    await loadMarket(true);
+    refreshMineData();
+  }
+
+  boot();
+})();
