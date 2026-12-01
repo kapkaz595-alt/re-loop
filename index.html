@@ -21,7 +21,7 @@
 
   <div id="appShell" class="app-wrapper">
     <header class="topbar">
-      <div class="brand">RE-LOOP</div>
+      <div class="brand"><span class="logo">♻️</span><span class="brand-txt">RE-LOOP<small data-i18n="brandSub"></small></span></div>
       <div class="top-right">
         <button class="id-pill" id="idPill">
           <span class="dot-online"></span>
@@ -37,9 +37,30 @@
 
     <!-- 闲置广场 -->
     <main id="view-market" class="container hidden">
-      <div class="privacy-tip" data-i18n-html="privacyTip"></div>
-      <div class="search-bar">
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
         <input type="search" id="searchInput" data-i18n-ph="searchPh" />
+      </div>
+      <div class="hot-row" id="hotRow"></div>
+
+      <div class="banner" id="banner">
+        <div>
+          <div class="banner-t" data-i18n="bannerTitle"></div>
+          <div class="banner-s" data-i18n="bannerSub"></div>
+        </div>
+        <div class="banner-art">♻️<span>📦</span><span>🚲</span></div>
+      </div>
+
+      <div class="cat-grid" id="catGrid"></div>
+
+      <div class="privacy-tip" data-i18n-html="privacyTip"></div>
+
+      <div class="sort-row">
+        <div class="sort-tabs" id="sortTabs">
+          <button type="button" data-sort="new" class="on" data-i18n="sortNew"></button>
+          <button type="button" data-sort="cheap" data-i18n="sortCheap"></button>
+          <button type="button" data-sort="budget" data-i18n="sortBudget"></button>
+        </div>
         <select id="cityFilter"></select>
       </div>
       <div id="marketGrid" class="grid"></div>
@@ -58,6 +79,11 @@
           <label id="photoLabel"></label>
           <div class="photo-grid" id="photoGrid"></div>
           <input type="file" id="photoInput" accept="image/*" multiple class="hidden" />
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="catPick"></label>
+          <select id="pubCat" class="form-control"></select>
         </div>
 
         <div class="form-group">
@@ -101,10 +127,10 @@
     </main>
 
     <nav class="tabbar">
-      <div class="tab-item active" data-tab="market"><span class="tab-icon">🏪</span><span data-i18n="tabMarket"></span></div>
-      <div class="tab-item" data-tab="publish"><span class="tab-icon">➕</span><span data-i18n="tabPublish"></span></div>
+      <div class="tab-item active" data-tab="market"><span class="tab-icon">🏠</span><span data-i18n="tabMarket"></span></div>
+      <div class="tab-item sell" data-tab="publish"><span class="tab-icon">＋</span><span data-i18n="tabPublish"></span></div>
       <div class="tab-item" data-tab="mine">
-        <span class="tab-icon">💬</span><span data-i18n="tabMine"></span>
+        <span class="tab-icon">👤</span><span data-i18n="tabMine"></span>
         <span id="reqBadge" class="tab-dot hidden">0</span>
       </div>
     </nav>
