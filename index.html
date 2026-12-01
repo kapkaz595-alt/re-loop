@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FF5A36" />
+  <title>RE-LOOP</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- 非 KZ 拦截 -->
+  <section id="geoBlockedView" class="geo-block hidden">
+    <div class="geo-card">
+      <div class="geo-icon">🇰🇿</div>
+      <div class="geo-badge" data-i18n="geoBadge"></div>
+      <h2 style="font-size:20px;font-weight:900;margin-bottom:10px;" data-i18n="geoTitle"></h2>
+      <p style="font-size:13.5px;color:var(--sub);line-height:1.65;" data-i18n="geoText"></p>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-wrapper">
+    <header class="topbar">
+      <div class="brand">RE-LOOP <span class="kz-tag" data-i18n="kzTag"></span></div>
+      <div class="top-right">
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="kk">ҚАЗ</option>
+          <option value="ru">РУС</option>
+          <option value="zh">中文</option>
+        </select>
+        <button class="id-pill" id="idPill">
+          <span class="dot-online"></span>
+          <span id="headerUserId">ID</span>
+          <span style="color:var(--muted);font-size:11px;">▾</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="bootView" class="boot"><div class="spinner"></div><span data-i18n="loading"></span></div>
+
+    <!-- 闲置广场 -->
+    <main id="view-market" class="container hidden">
+      <div class="privacy-tip" data-i18n-html="privacyTip"></div>
+      <div class="search-bar">
+        <input type="search" id="searchInput" data-i18n-ph="searchPh" />
+        <select id="cityFilter"></select>
+      </div>
+      <div id="marketGrid" class="grid"></div>
+      <button id="loadMoreBtn" class="btn btn-outline load-more hidden" data-i18n="loadMore"></button>
+    </main>
+
+    <!-- 发布 -->
+    <main id="view-publish" class="container hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span data-i18n="publishTitle"></span>
+          <span class="badge badge-green" data-i18n="publishBadge"></span>
+        </div>
+
+        <div class="form-group">
+          <label id="photoLabel"></label>
+          <div class="photo-grid" id="photoGrid"></div>
+          <input type="file" id="photoInput" accept="image/*" multiple class="hidden" />
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="titleLabel"></label>
+          <input type="text" id="pubTitle" class="form-control" maxlength="60" data-i18n-ph="titlePh" />
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="priceLabel"></label>
+          <input type="number" id="pubPrice" class="form-control" min="1" inputmode="numeric" data-i18n-ph="pricePh" />
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="locLabel"></label>
+          <div class="location-row">
+            <select id="pubCity" class="form-control"></select>
+            <input type="text" id="pubSpot" class="form-control" maxlength="60" data-i18n-ph="spotPh" />
+          </div>
+          <input type="text" id="pubCustomCity" class="form-control hidden" style="margin-top:8px;" maxlength="40" data-i18n-ph="customCityPh" />
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="descLabel"></label>
+          <textarea id="pubDesc" rows="4" class="form-control" maxlength="500" data-i18n-ph="descPh"></textarea>
+        </div>
+
+        <button type="button" id="publishBtn" class="btn btn-primary" data-i18n="publishBtn"></button>
+      </div>
+    </main>
+
+    <!-- 我的 -->
+    <main id="view-mine" class="container hidden">
+      <div class="panel">
+        <div class="panel-title"><span data-i18n="myItems"></span></div>
+        <div id="myItemsList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span data-i18n="sentReqs"></span></div>
+        <div id="mySentRequestsList"></div>
+      </div>
+    </main>
+
+    <nav class="tabbar" style="grid-template-columns:repeat(3,1fr);">
+      <div class="tab-item active" data-tab="market"><span class="tab-icon">🏪</span><span data-i18n="tabMarket"></span></div>
+      <div class="tab-item" data-tab="publish"><span class="tab-icon">➕</span><span data-i18n="tabPublish"></span></div>
+      <div class="tab-item" data-tab="mine">
+        <span class="tab-icon">💬</span><span data-i18n="tabMine"></span>
+        <span id="reqBadge" class="tab-dot hidden">0</span>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 账号弹窗 -->
+  <div id="accountModal" class="modal-mask">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <strong data-i18n="accTitle"></strong>
+        <button type="button" class="close-btn" data-close="accountModal">✕</button>
+      </div>
+
+      <div class="secret-box">
+        <div style="font-size:12px;color:var(--sub);" data-i18n="accId"></div>
+        <div style="font-size:21px;font-weight:900;margin-top:4px;" id="modalUserId"></div>
+      </div>
+
+      <div class="secret-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);gap:8px;">
+          <span data-i18n="accSecret"></span>
+          <button type="button" class="btn btn-outline btn-sm" id="toggleSecretBtn"></button>
+        </div>
+        <div class="secret-row">
+          <span class="secret-code" id="modalSecretCode">••••••</span>
+          <button type="button" class="btn btn-outline btn-sm" id="copySecretBtn" data-i18n="copyCode"></button>
+        </div>
+        <p style="font-size:11px;color:var(--sub);margin-top:6px;line-height:1.45;" data-i18n="secretNote"></p>
+      </div>
+
+      <div class="secret-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-size:12px;color:var(--sub);" data-i18n="tickets"></div>
+          <div style="font-size:16px;font-weight:800;margin-top:2px;">
+            <span id="modalTickets">–</span> <span data-i18n="ticketsUnit"></span>
+            <span style="font-size:11.5px;font-weight:600;color:var(--green);" data-i18n="ticketsFree"></span>
+          </div>
+        </div>
+        <span class="badge badge-green" data-i18n="ticketsPrice"></span>
+      </div>
+
+      <div class="form-group" style="margin-top:14px;">
+        <label data-i18n="recoverTitle"></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
+          <input type="text" id="recoverId" maxlength="7" class="form-control" style="text-transform:uppercase;" data-i18n-ph="recoverIdPh" autocomplete="off" />
+          <input type="text" id="recoverCode" maxlength="6" class="form-control" style="text-transform:uppercase;" data-i18n-ph="recoverCodePh" autocomplete="off" />
+          <button type="button" class="btn btn-outline" id="recoverBtn" data-i18n="recoverBtn"></button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-outline" style="width:100%;" id="newIdBtn" data-i18n="newId"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商品详情 -->
+  <div id="itemModal" class="modal-mask">
+    <div class="modal-sheet" id="itemModalBody"></div>
+  </div>
+
+  <!-- 卖家留号 -->
+  <div id="replyPhoneModal" class="modal-mask">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <strong data-i18n="replyTitle"></strong>
+        <button type="button" class="close-btn" data-close="replyPhoneModal">✕</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--sub);margin-bottom:12px;line-height:1.45;" data-i18n="replyNote"></p>
+      <div class="form-group">
+        <label data-i18n="phoneLabel"></label>
+        <input type="tel" id="sellerPhoneInput" class="form-control" placeholder="+7 701 000 00 00" inputmode="tel" />
+      </div>
+      <button type="button" class="btn btn-primary" id="replyConfirmBtn" data-i18n="replyConfirm"></button>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
