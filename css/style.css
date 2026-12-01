@@ -790,3 +790,10 @@ html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
   .grid { grid-template-columns: 1fr; }
   .lang-select { padding: 6px 2px; }
 }
+
+/* ---------- 语言切换（账号窗口内） ---------- */
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; font-size: 13px; font-weight: 700; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; max-width: 100%; }
+.seg button { border: none; background: transparent; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; font-family: inherit; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--primary-light); color: var(--primary); font-weight: 800; }
