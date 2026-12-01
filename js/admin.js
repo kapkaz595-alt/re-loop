@@ -1,8 +1,16 @@
 (() => {
   'use strict';
-  const C = window.RELOOP_CONFIG;
-  const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
   const $ = id => document.getElementById(id);
+  const C = window.RELOOP_CONFIG;
+  if (!C || !/^https:\/\//.test(C.SUPABASE_URL || '')) {
+    $('loginMsg').textContent = 'js/config.js 有错误（检查引号和逗号）';
+    return;
+  }
+  if (!window.supabase) {
+    $('loginMsg').textContent = 'Supabase 组件加载失败，请换网络或关闭广告拦截后刷新';
+    return;
+  }
+  const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
   let status = 'pending';
 
   const STATUS_TXT = { pending: '待审核', approved: '已上架', rejected: '已拒绝', deleted: '用户已删除' };
@@ -43,7 +51,9 @@
   async function showAdmin() {
     const { data: ok, error } = await sb.rpc('is_admin');
     if (error || !ok) {
-      toast('该账号不是管理员');
+      $('loginMsg').textContent = error
+        ? '检查管理员失败：' + error.message + '（schema.sql 是否运行成功？）'
+        : '登录成功，但该账号不在 admins 表里，请在 SQL Editor 运行 insert into admins ...';
       await sb.auth.signOut();
       return showLogin();
     }
@@ -154,11 +164,24 @@
   $('refreshBtn').addEventListener('click', load);
 
   $('loginBtn').addEventListener('click', async () => {
-    const btn = $('loginBtn'); btn.disabled = true;
-    const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-    btn.disabled = false;
-    if (error) return toast('登录失败');
-    showAdmin();
+    const btn = $('loginBtn');
+    $('loginMsg').textContent = '';
+    btn.disabled = true; btn.textContent = '登录中...';
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) {
+        const m = error.message || '';
+        $('loginMsg').textContent = /confirm/i.test(m)
+          ? '邮箱未确认：到 Supabase → Authentication → Users，删掉这个用户重新建，勾选 Auto Confirm User'
+          : /invalid/i.test(m) ? '邮箱或密码错误' : '登录失败：' + m;
+        return;
+      }
+      await showAdmin();
+    } catch (err) {
+      $('loginMsg').textContent = '网络错误：' + (err.message || err);
+    } finally {
+      btn.disabled = false; btn.textContent = '登录';
+    }
   });
 
   $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); showLogin(); });
