@@ -216,7 +216,7 @@
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-    $('langSelect').value = state.lang;
+    document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.lang === state.lang));
 
     const fSel = $('cityFilter');
     const fVal = fSel.value;
@@ -633,8 +633,10 @@
 
   // ---------------- 事件 ----------------
   function bind() {
-    $('langSelect').addEventListener('change', e => {
-      state.lang = e.target.value;
+    $('langSeg').addEventListener('click', e => {
+      const b = e.target.closest('[data-lang]');
+      if (!b || b.dataset.lang === state.lang) return;
+      state.lang = b.dataset.lang;
       lsSet(LS.LANG, state.lang);
       applyLang();
     });
@@ -693,6 +695,8 @@
     });
 
     $('idPill').addEventListener('click', () => {
+      $('logoutPanel').classList.add('hidden');
+      $('logoutBtn').classList.remove('hidden');
       state.secretVisible = false;
       renderAccount();
       showModal('accountModal');
@@ -706,6 +710,11 @@
     });
     $('recoverBtn').addEventListener('click', recover);
     $('newIdBtn').addEventListener('click', switchNewId);
+    $('logoutBtn').addEventListener('click', () => {
+      $('logoutPanel').classList.remove('hidden');
+      $('logoutBtn').classList.add('hidden');
+      $('logoutPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
 
     document.querySelectorAll('.modal-mask').forEach(m => {
       m.addEventListener('click', e => {
