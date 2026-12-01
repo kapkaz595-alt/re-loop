@@ -218,6 +218,7 @@
   function renderAccount() {
     if (!state.cred) return;
     $('headerUserId').textContent = state.cred.id;
+    $('meTickets').textContent = state.tickets == null ? '–' : state.tickets;
     $('modalUserId').textContent = state.cred.id;
     $('modalTickets').textContent = state.tickets == null ? '–' : state.tickets;
     $('modalSecretCode').textContent = state.secretVisible ? state.cred.secret : '••••••';
@@ -315,9 +316,9 @@
   function switchTab(tab) {
     state.tab = tab;
     document.querySelectorAll('.tab-item').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
-    ['market', 'publish', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
+    ['market', 'publish', 'msgs', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
     window.scrollTo({ top: 0 });
-    if (tab === 'mine') refreshMineData();
+    if (tab === 'mine' || tab === 'msgs') refreshMineData();
   }
 
   // ---------------- 广场 ----------------
@@ -609,24 +610,31 @@
                 </div>
               </div>
             </div>
-            ${reqs.length ? reqs.map(r => `
-              <div style="background:var(--bg);padding:9px 10px;border-radius:10px;margin-top:8px;border:1px solid #ECEEF2;">
-                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;gap:6px;">
-                  <span>${esc(t('buyerAsks', { id: r.buyer_id }))}</span>
-                  ${r.seller_phone ? `<span style="color:var(--green);">${esc(t('responded'))}</span>` : `<span style="color:var(--orange);">${esc(t('pending'))}</span>`}
-                </div>
-                <div style="font-size:12.5px;margin:4px 0 6px;">«${esc(presets[r.preset])}»</div>
-                ${r.seller_phone
-                  ? `<div style="font-size:12.5px;color:var(--green);font-weight:800;">${esc(t('youGave', { p: r.seller_phone }))}</div>`
-                  : `<button type="button" class="btn btn-primary btn-sm" data-reply="${esc(r.id)}">${esc(t('agreeBtn'))}</button>`}
-              </div>`).join('')
-              : `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">${esc(t('noReqs'))}</div>`}
+            ${reqs.length ? `<div style="font-size:11.5px;color:var(--sub);margin-top:6px;">${esc(t('reqCount', { n: reqs.length }))}${reqs.some(r => !r.seller_phone) ? ' · <span style="color:var(--orange);font-weight:700;">' + esc(t('pending')) + '</span>' : ''}</div>` : ''}
             <div style="text-align:right;margin-top:6px;">
               <button type="button" class="btn-ghost-danger" data-del="${esc(it.id)}">${esc(t('deleteItem'))}</button>
             </div>
           </div>`;
       }).join('');
     }
+
+    const inc = [];
+    state.myItems.forEach(it => (it.requests || []).forEach(r => inc.push(Object.assign({ item_title: it.title }, r))));
+    inc.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    $('incomingList').innerHTML = !inc.length
+      ? `<div style="font-size:13px;color:var(--sub);padding:10px 0;">${esc(t('noReqs'))}</div>`
+      : inc.map(r => `
+        <div style="background:var(--bg);padding:10px 11px;border-radius:12px;margin-bottom:8px;border:1px solid #ECEEF2;">
+          <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">${esc(t('forItem', { t: r.item_title }))}</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;gap:6px;">
+            <span>${esc(t('buyerAsks', { id: r.buyer_id }))}</span>
+            ${r.seller_phone ? `<span style="color:var(--green);">${esc(t('responded'))}</span>` : `<span style="color:var(--orange);">${esc(t('pending'))}</span>`}
+          </div>
+          <div style="font-size:12.5px;margin:4px 0 6px;">«${esc(presets[r.preset])}»</div>
+          ${r.seller_phone
+            ? `<div style="font-size:12.5px;color:var(--green);font-weight:800;">${esc(t('youGave', { p: r.seller_phone }))}</div>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-reply="${esc(r.id)}">${esc(t('agreeBtn'))}</button>`}
+        </div>`).join('');
 
     const sEl = $('mySentRequestsList');
     if (!state.sent.length) {
@@ -664,7 +672,7 @@
       if (res.error) return;
       const known = state.myItems.reduce((n, it) => n + (it.requests || []).filter(r => !r.seller_phone).length, 0);
       if (res.count !== known) {
-        if (state.tab === 'mine') await refreshMineData(); else setBadge(res.count);
+        if (state.tab === 'mine' || state.tab === 'msgs') await refreshMineData(); else setBadge(res.count);
       }
     } catch (e) {}
   }
@@ -770,6 +778,10 @@
     });
     $('publishBtn').addEventListener('click', submitItem);
 
+    $('view-msgs').addEventListener('click', e => {
+      const r = e.target.closest('[data-reply]');
+      if (r) openReply(r.dataset.reply);
+    });
     $('view-mine').addEventListener('click', e => {
       const r = e.target.closest('[data-reply]');
       if (r) return openReply(r.dataset.reply);
@@ -788,7 +800,7 @@
       }
       const act = e.target.closest('[data-act]');
       if (act && act.dataset.act === 'sendReq') return sendRequest(act.dataset.id, act);
-      if (act && act.dataset.act === 'goMine') { hideModal('itemModal'); return switchTab('mine'); }
+      if (act && act.dataset.act === 'goMine') { hideModal('itemModal'); return switchTab('msgs'); }
       const cp = e.target.closest('[data-copy]');
       if (cp) copyText(cp.dataset.copy);
     });
