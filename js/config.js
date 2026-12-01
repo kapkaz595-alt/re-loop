@@ -2,5 +2,5 @@
 window.RELOOP_CONFIG = {
   SUPABASE_URL: https://espmcjhobjboysxcovpo.supabase.co,
   SUPABASE_ANON_KEY: sb_publishable_EnnnNJbYDymi1fLJhOZwjw_Mkm0nPVu,
-  WORKER_URL: 'https://reloop-api.YOUR-SUBDOMAIN.workers.dev'
+  WORKER_URL: 'https://reloop-api.kapkaz595.workers.dev'
 };
