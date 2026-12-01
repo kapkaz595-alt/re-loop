@@ -676,3 +676,117 @@ html, body {
 .spinner { width: 22px; height: 22px; border: 3px solid #E5E6EB; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .boot { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--sub); font-size: 13px; }
+
+/* =========================================================
+   自适应（手机小屏 / 大字体 / 平板 / 电脑）
+   ========================================================= */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img { max-width: 100%; }
+
+.tabbar { grid-template-columns: repeat(3, 1fr); }
+.tab-item span:last-child:not(.tab-dot) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
+
+/* 顶栏：不换行、不撑破 */
+.topbar { gap: 8px; padding: 10px 12px; }
+.brand { flex-shrink: 0; white-space: nowrap; min-width: 0; font-size: clamp(16px, 4.8vw, 19px); }
+.kz-tag { white-space: nowrap; }
+.top-right { min-width: 0; flex-shrink: 1; justify-content: flex-end; }
+.id-pill { padding: 6px 10px; white-space: nowrap; min-width: 0; }
+.id-pill #headerUserId { overflow: hidden; text-overflow: ellipsis; }
+.lang-select { flex-shrink: 0; }
+
+/* 搜索栏 */
+.search-bar select { max-width: 45%; min-width: 0; text-overflow: ellipsis; }
+
+/* 卡片文字不撑破 */
+.item-card, .item-body, .item-title, .panel, .secret-box { min-width: 0; }
+.item-title, .panel-title, .modal-header strong { overflow-wrap: anywhere; }
+.panel-title { flex-wrap: wrap; }
+.secret-row { flex-wrap: wrap; }
+
+/* 恢复账号输入行 */
+.recover-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+
+/* 详情页按钮行 */
+.secret-box [style*="grid-template-columns:1fr 1fr 1fr"] .btn { padding-left: 6px; padding-right: 6px; font-size: 13px; }
+
+/* ---------- 窄屏 / 大字体手机（≤400px） ---------- */
+@media (max-width: 400px) {
+  .kz-tag { display: none; }
+  .container { padding: 10px; }
+  .privacy-tip { font-size: 11.5px; }
+  .search-bar { flex-wrap: wrap; }
+  .search-bar input { flex: 1 1 100%; }
+  .search-bar select { flex: 1 1 100%; max-width: none; }
+  .location-row { grid-template-columns: 1fr; }
+  .photo-grid { grid-template-columns: repeat(4, 1fr); }
+  .recover-row { grid-template-columns: 1fr 1fr; }
+  .recover-row .btn { grid-column: 1 / -1; }
+  .grid { gap: 8px; }
+  .item-body { padding: 8px; }
+  .item-price { font-size: 14.5px; }
+}
+
+/* ---------- 超窄（≤340px） ---------- */
+@media (max-width: 340px) {
+  .brand { font-size: 15px; }
+  .lang-select { padding: 5px 4px; font-size: 11px; }
+  .id-pill { padding: 5px 8px; font-size: 12px; }
+  .id-pill .dot-online, .id-pill > span:last-child { display: none; }
+  .grid { grid-template-columns: 1fr; }
+  .photo-grid { grid-template-columns: repeat(3, 1fr); }
+  .secret-box [style*="grid-template-columns:1fr 1fr 1fr"] { grid-template-columns: 1fr !important; }
+}
+
+/* ---------- 平板 / 电脑 ---------- */
+@media (min-width: 720px) {
+  .app-wrapper, .tabbar { max-width: 760px; }
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .modal-sheet { max-width: 560px; }
+}
+@media (min-width: 1080px) {
+  .app-wrapper, .tabbar { max-width: 1040px; }
+  .grid { grid-template-columns: repeat(4, 1fr); }
+  .container { padding: 16px 20px; }
+}
+
+/* ---------- 自适应（小屏 / 长文字） ---------- */
+html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+.app-wrapper, .container, .panel, .modal-sheet { min-width: 0; }
+.container *, .modal-sheet * { overflow-wrap: anywhere; }
+.topbar { gap: 8px; padding: 10px 12px; }
+.brand { white-space: nowrap; flex-shrink: 0; font-size: clamp(16px, 5vw, 19px); }
+.top-right { min-width: 0; flex-shrink: 1; }
+.kz-tag { white-space: nowrap; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.id-pill { white-space: nowrap; padding: 6px 10px; font-size: clamp(11px, 3.4vw, 13px); min-width: 0; }
+.lang-select { font-size: 12px; padding: 6px 4px; }
+.search-bar select { max-width: 42%; min-width: 0; text-overflow: ellipsis; }
+.search-bar input { min-width: 0; }
+.privacy-tip { font-size: clamp(11px, 3.3vw, 12px); }
+.tab-item { font-size: clamp(9.5px, 2.9vw, 11px); text-align: center; line-height: 1.15; min-width: 0; padding: 2px 2px; }
+.tab-item span:not(.tab-icon):not(.tab-dot) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn { white-space: normal; text-align: center; line-height: 1.25; }
+.panel-title { flex-wrap: wrap; }
+.item-title { overflow-wrap: anywhere; }
+.item-price { font-size: clamp(13.5px, 4.2vw, 15.5px); }
+.item-meta { flex-wrap: wrap; }
+.item-loc { max-width: 100%; }
+.preset-chip { white-space: normal; line-height: 1.35; }
+.secret-row { flex-wrap: wrap; }
+.secret-code { font-size: clamp(16px, 5.4vw, 20px); letter-spacing: 2px; }
+.badge { white-space: normal; text-align: center; }
+.toast { max-width: 92%; }
+
+@media (max-width: 360px) {
+  .kz-tag { display: none; }
+  .container { padding: 10px; }
+  .grid { gap: 8px; }
+  .location-row { grid-template-columns: 1fr; }
+  .photo-grid { gap: 4px; }
+  #recoverId, #recoverCode { font-size: 13px; }
+}
+@media (max-width: 330px) {
+  .grid { grid-template-columns: 1fr; }
+  .lang-select { padding: 6px 2px; }
+}
