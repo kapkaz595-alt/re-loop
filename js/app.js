@@ -136,9 +136,62 @@
   }
 
   // ---------------- 账号 ----------------
+  // 账号在 3 个地方各存一份（localStorage / IndexedDB / Cookie），任何一份被清掉都能自动恢复
+  const IDB = { db: null };
+  function idbOpen() {
+    return new Promise(res => {
+      try {
+        const rq = indexedDB.open('reloop', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  async function idbGet() {
+    try {
+      IDB.db = IDB.db || await idbOpen();
+      if (!IDB.db) return null;
+      return await new Promise(res => {
+        const r = IDB.db.transaction('kv').objectStore('kv').get('cred');
+        r.onsuccess = () => res(r.result || null);
+        r.onerror = () => res(null);
+      });
+    } catch (e) { return null; }
+  }
+  async function idbSet(v) {
+    try {
+      IDB.db = IDB.db || await idbOpen();
+      if (IDB.db) IDB.db.transaction('kv', 'readwrite').objectStore('kv').put(v, 'cred');
+    } catch (e) {}
+  }
+  function cookieGet() {
+    try {
+      const m = document.cookie.match(/(?:^|; )reloop_cred=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : null;
+    } catch (e) { return null; }
+  }
+  function cookieSet(v) {
+    try {
+      document.cookie = 'reloop_cred=' + encodeURIComponent(v) + '; max-age=315360000; path=/; SameSite=Lax; Secure';
+    } catch (e) {}
+  }
   function saveCred(c) {
     state.cred = c;
-    lsSet(LS.CRED, JSON.stringify({ id: c.id, secret: c.secret }));
+    const v = JSON.stringify({ id: c.id, secret: c.secret });
+    lsSet(LS.CRED, v);
+    cookieSet(v);
+    idbSet(v);
+  }
+  async function loadSavedCred() {
+    const cands = [lsGet(LS.CRED), cookieGet(), await idbGet()];
+    for (const raw of cands) {
+      try {
+        const c = JSON.parse(raw);
+        if (c && /^U\d{5,6}$/.test(c.id) && /^[A-Z0-9]{6}$/.test(c.secret)) return c;
+      } catch (e) {}
+    }
+    return null;
   }
 
   async function newProfile() {
@@ -149,12 +202,12 @@
   }
 
   async function ensureAccount() {
-    let c = null;
-    try { c = JSON.parse(lsGet(LS.CRED)); } catch (e) {}
-    if (c && c.id && c.secret) {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    const c = await loadSavedCred();
+    if (c) {
       state.cred = c;
       const res = await rpc('me', authParams());
-      if (!res.error) { state.tickets = res.tickets; return; }
+      if (!res.error) { state.tickets = res.tickets; saveCred(c); return; }
       if (res.error === 'LOCKED') { toast(t('locked')); return; }
     }
     await newProfile();
