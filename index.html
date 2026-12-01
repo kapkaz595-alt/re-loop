@@ -22,13 +22,6 @@
   <div id="appShell" class="app-wrapper">
     <header class="topbar">
       <div class="brand"><span class="logo">♻️</span><span class="brand-txt">RE-LOOP<small data-i18n="brandSub"></small></span></div>
-      <div class="top-right">
-        <button class="id-pill" id="idPill">
-          <span class="dot-online"></span>
-          <span id="headerUserId">ID</span>
-          <span style="color:var(--muted);font-size:11px;">▾</span>
-        </button>
-      </div>
     </header>
 
     <div id="toast" class="toast"></div>
@@ -115,10 +108,11 @@
     </main>
 
     <!-- 我的 -->
-    <main id="view-mine" class="container hidden">
+    <!-- 消息 -->
+    <main id="view-msgs" class="container hidden">
       <div class="panel">
-        <div class="panel-title"><span data-i18n="myItems"></span></div>
-        <div id="myItemsList"></div>
+        <div class="panel-title"><span data-i18n="incomingTitle"></span></div>
+        <div id="incomingList"></div>
       </div>
       <div class="panel">
         <div class="panel-title"><span data-i18n="sentReqs"></span></div>
@@ -126,13 +120,31 @@
       </div>
     </main>
 
-    <nav class="tabbar">
+    <!-- 我的 -->
+    <main id="view-mine" class="container hidden">
+      <button type="button" class="me-card" id="idPill">
+        <span class="me-avatar">👤</span>
+        <span class="me-info">
+          <span class="me-id" id="headerUserId">ID</span>
+          <span class="me-sub" data-i18n="accSettings"></span>
+        </span>
+        <span class="me-tk">🎫 <b id="meTickets">–</b></span>
+        <span class="me-chev">›</span>
+      </button>
+      <div class="panel">
+        <div class="panel-title"><span data-i18n="myItems"></span></div>
+        <div id="myItemsList"></div>
+      </div>
+    </main>
+
+    <nav class="tabbar" style="grid-template-columns:repeat(4,1fr);">
       <div class="tab-item active" data-tab="market"><span class="tab-icon">🏠</span><span data-i18n="tabMarket"></span></div>
-      <div class="tab-item sell" data-tab="publish"><span class="tab-icon">＋</span><span data-i18n="tabPublish"></span></div>
-      <div class="tab-item" data-tab="mine">
-        <span class="tab-icon">👤</span><span data-i18n="tabMine"></span>
+      <div class="tab-item" data-tab="msgs">
+        <span class="tab-icon">💬</span><span data-i18n="tabMsgs"></span>
         <span id="reqBadge" class="tab-dot hidden">0</span>
       </div>
+      <div class="tab-item sell" data-tab="publish"><span class="tab-icon">＋</span><span data-i18n="tabPublish"></span></div>
+      <div class="tab-item" data-tab="mine"><span class="tab-icon">👤</span><span data-i18n="tabMine"></span></div>
     </nav>
   </div>
 
