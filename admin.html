@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>RE-LOOP 后台审核</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .app-wrapper { padding-bottom: 24px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+    .tabs button { flex-shrink: 0; }
+    .tabs .on { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .adm-item { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; background: #fff; }
+    .adm-photos { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0; }
+    .adm-photos img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; flex-shrink: 0; cursor: zoom-in; }
+    .adm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 200; }
+    .zoom.show { display: flex; }
+    .zoom img { max-width: 96%; max-height: 92vh; }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper">
+    <header class="topbar">
+      <div class="brand">RE-LOOP <span class="kz-tag">ADMIN</span></div>
+      <button id="logoutBtn" class="btn btn-outline btn-sm hidden">退出</button>
+    </header>
+    <div id="toast" class="toast"></div>
+
+    <main id="loginView" class="container">
+      <div class="panel">
+        <div class="panel-title">管理员登录</div>
+        <div class="form-group"><label>邮箱</label><input id="email" type="email" class="form-control" autocomplete="username" /></div>
+        <div class="form-group"><label>密码</label><input id="password" type="password" class="form-control" autocomplete="current-password" /></div>
+        <button id="loginBtn" class="btn btn-primary">登录</button>
+      </div>
+    </main>
+
+    <main id="adminView" class="container hidden">
+      <div class="tabs" id="tabs">
+        <button class="btn btn-outline btn-sm on" data-s="pending">待审核 <span id="c_pending"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="approved">已上架 <span id="c_approved"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="rejected">已拒绝(隐形) <span id="c_rejected"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="deleted">用户已删除 <span id="c_deleted"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="all">全部</button>
+        <button class="btn btn-outline btn-sm" id="refreshBtn">↻ 刷新</button>
+      </div>
+      <div class="panel" style="padding:10px 12px;">
+        <div style="font-size:12px;color:var(--sub);margin-bottom:8px;line-height:1.5;">
+          「彻底删除」会同时删掉 R2 里的图片。用户自己删的帖子先进「用户已删除」，可一键清空。
+        </div>
+        <div class="adm-actions">
+          <button class="btn btn-danger btn-sm" id="purgeBtn">清空用户已删除（含图片）</button>
+          <button class="btn btn-outline btn-sm" id="cleanupBtn">清理孤立图片</button>
+        </div>
+      </div>
+      <div id="list"></div>
+    </main>
+  </div>
+
+  <div id="zoom" class="zoom"><img id="zoomImg" alt="" /></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
