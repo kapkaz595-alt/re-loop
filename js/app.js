@@ -14,6 +14,8 @@
     cred: null,          // {id, secret}
     tickets: null,
     tab: 'market',
+    category: '',
+    sort: 'new',
     market: [],
     marketOffset: 0,
     marketDone: false,
@@ -271,6 +273,14 @@
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
     document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.lang === state.lang));
 
+    renderCats();
+    renderHot();
+    const cSel = $('pubCat');
+    const cVal = cSel.value || 'electronics';
+    const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
+    cSel.innerHTML = CATS.map(c => `<option value="${c[0]}">${c[1]} ${esc(c[ci])}</option>`).join('');
+    cSel.value = cVal;
+
     const fSel = $('cityFilter');
     const fVal = fSel.value;
     fSel.innerHTML = `<option value="">${esc(t('allKz'))}</option>` +
@@ -287,6 +297,18 @@
     renderAccount();
     renderMarketGrid();
     renderMine();
+  }
+
+  function renderCats() {
+    const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
+    $('catGrid').innerHTML = CATS.map(c => `
+      <button type="button" class="cat ${state.category === c[0] ? 'on' : ''}" data-cat="${c[0]}">
+        <span class="cat-ico">${c[1]}</span><span class="cat-name">${esc(c[ci])}</span>
+      </button>`).join('');
+  }
+
+  function renderHot() {
+    $('hotRow').innerHTML = HOT[state.lang].map(k => `<button type="button" data-kw="${esc(k)}">${esc(k)}</button>`).join('');
   }
 
   // ---------------- 标签页 ----------------
@@ -309,7 +331,9 @@
       const rows = await rpc('get_market', {
         p_city: $('cityFilter').value,
         p_kw: $('searchInput').value.trim(),
-        p_offset: state.marketOffset
+        p_offset: state.marketOffset,
+        p_category: state.category,
+        p_sort: state.sort
       });
       if (seq !== state.marketSeq) return;
       state.market = state.market.concat(rows);
@@ -528,7 +552,8 @@
       const res = await rpc('create_item', authParams({
         p_title: title, p_price: priceVal, p_city: city,
         p_city_custom: city === 'other' ? custom : null,
-        p_spot: spot, p_descr: desc, p_photos: urls
+        p_spot: spot, p_descr: desc, p_photos: urls,
+        p_category: $('pubCat').value
       }));
       if (handleErr(res)) return;
 
@@ -702,6 +727,27 @@
       searchTimer = setTimeout(() => loadMarket(true), 350);
     });
     $('cityFilter').addEventListener('change', () => loadMarket(true));
+    $('catGrid').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      state.category = state.category === b.dataset.cat ? '' : b.dataset.cat;
+      renderCats();
+      loadMarket(true);
+    });
+    $('hotRow').addEventListener('click', e => {
+      const b = e.target.closest('[data-kw]');
+      if (!b) return;
+      $('searchInput').value = b.dataset.kw;
+      loadMarket(true);
+    });
+    $('sortTabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-sort]');
+      if (!b) return;
+      state.sort = b.dataset.sort;
+      document.querySelectorAll('#sortTabs button').forEach(x => x.classList.toggle('on', x === b));
+      loadMarket(true);
+    });
+    $('banner').addEventListener('click', () => switchTab('publish'));
     $('loadMoreBtn').addEventListener('click', () => loadMarket(false));
 
     $('marketGrid').addEventListener('click', e => {
