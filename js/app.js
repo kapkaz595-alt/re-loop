@@ -751,7 +751,7 @@
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <strong style="font-size:14px;line-height:1.35;">${esc(it.title)}</strong>
-                  <span class="badge badge-green">${esc(t('statusLive'))}</span>
+                  ${it.status === 'approved' ? `<span class="badge badge-green">${esc(t('statusLive'))}</span>` : `<span class="badge badge-orange">${esc(t('statusPending'))}</span>`}
                 </div>
                 <div style="font-size:12.5px;color:var(--primary);font-weight:800;margin:5px 0;">
                   ${price(it.price)}
