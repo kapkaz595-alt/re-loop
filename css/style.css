@@ -868,3 +868,33 @@ html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 .me-tk { font-size: 13px; font-weight: 700; background: #fff; border-radius: 999px; padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
 .me-chev { color: var(--muted); font-size: 22px; flex-shrink: 0; }
 .topbar { min-height: 52px; }
+
+/* ---------- 商品详情：整页（参考拼多多） ---------- */
+body.noscroll { overflow: hidden; }
+.detail-page { position: fixed; inset: 0; z-index: 100; max-width: 480px; margin: 0 auto; background: var(--bg); display: none; flex-direction: column; box-shadow: 0 0 36px rgba(0,0,0,.12); }
+.detail-page.show { display: flex; animation: pageIn .18s ease-out; }
+@keyframes pageIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.detail-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.detail-back { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; z-index: 5; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; font-size: 28px; line-height: 1; padding-bottom: 3px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.d-hero { position: relative; background: #ECEEF2; }
+.d-gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 1 / 1; width: 100%; }
+.d-gallery::-webkit-scrollbar { display: none; }
+.d-gallery img { width: 100%; height: 100%; object-fit: cover; flex-shrink: 0; scroll-snap-align: start; background: #ECEEF2; }
+.d-empty { align-items: center; justify-content: center; font-size: 64px; color: #C9CDD4; }
+.d-count { position: absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.d-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: linear-gradient(90deg, #FF5A36 0%, #FF8A3D 100%); color: #fff; padding: 12px 14px; }
+.d-price-n { font-size: 28px; font-weight: 900; letter-spacing: -.5px; }
+.d-price-r { font-size: 12.5px; font-weight: 600; opacity: .95; text-align: right; }
+.d-card { background: #fff; margin: 8px 10px 0; border-radius: 14px; padding: 13px 14px; border: 1px solid var(--border); }
+.d-main { margin-top: 10px; }
+.d-title { font-size: 17px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+.d-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.d-chips span { font-size: 11.5px; color: var(--sub); background: #F2F3F5; border-radius: 6px; padding: 3px 8px; }
+.d-h { font-size: 14px; font-weight: 800; margin-bottom: 8px; }
+.d-desc { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: #3A3F47; }
+.d-safe { margin: 10px 14px 4px; font-size: 11.5px; color: var(--muted); line-height: 1.5; text-align: center; }
+.detail-bar { flex-shrink: 0; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--border); }
+.detail-bar .btn { padding: 13px 10px; font-size: 15px; border-radius: 999px; }
+.bar-main { flex: 1; width: auto !important; }
+.bar-side { flex: 0 0 auto; padding-left: 14px !important; padding-right: 14px !important; font-size: 13px !important; }
+.bar-wait { background: var(--orange-bg); color: var(--orange); border: 1px solid #FFD591; opacity: 1 !important; }
