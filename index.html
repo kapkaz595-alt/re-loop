@@ -3,9 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>
+    /* 屏幕比 360 窄（或手机开了「大号显示」）时，把页面按 360 宽排版再整体缩小，所有设备看起来一样 */
+    (function () {
+      try {
+        var w = Math.min(screen.width || 999, window.innerWidth || 999);
+        if (w < 360) document.querySelector('meta[name=viewport]').setAttribute('content', 'width=360, viewport-fit=cover');
+      } catch (e) {}
+    })();
+  </script>
   <meta name="theme-color" content="#FF5A36" />
   <title>RE-LOOP</title>
-  <link rel="stylesheet" href="css/style.css?v=20261202b" />
+  <link rel="stylesheet" href="css/style.css?v=20261202c" />
   <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
@@ -34,6 +43,7 @@
       <div class="search-box">
         <span class="search-ico">🔍</span>
         <input type="search" id="searchInput" data-i18n-ph="searchPh" />
+        <select id="cityFilter"></select>
       </div>
       <div class="hot-row" id="hotRow"></div>
 
@@ -55,7 +65,6 @@
           <button type="button" data-sort="cheap" data-i18n="sortCheap"></button>
           <button type="button" data-sort="budget" data-i18n="sortBudget"></button>
         </div>
-        <select id="cityFilter"></select>
       </div>
       <div id="marketGrid" class="grid"></div>
       <button id="loadMoreBtn" class="btn btn-outline load-more hidden" data-i18n="loadMore"></button>
@@ -244,8 +253,8 @@
     </div>
   </div>
 
-  <script src="js/config.js?v=20261202b"></script>
-  <script src="js/i18n.js?v=20261202b"></script>
-  <script src="js/app.js?v=20261202b"></script>
+  <script src="js/config.js?v=20261202c"></script>
+  <script src="js/i18n.js?v=20261202c"></script>
+  <script src="js/app.js?v=20261202c"></script>
 </body>
 </html>
