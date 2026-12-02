@@ -16,6 +16,8 @@
     tab: 'market',
     category: '',
     sort: 'new',
+    favIds: new Set(),
+    favItems: [],
     market: [],
     marketOffset: 0,
     marketDone: false,
@@ -316,9 +318,10 @@
   function switchTab(tab) {
     state.tab = tab;
     document.querySelectorAll('.tab-item').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
-    ['market', 'publish', 'msgs', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
+    ['market', 'fav', 'publish', 'msgs', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
     window.scrollTo({ top: 0 });
     if (tab === 'mine' || tab === 'msgs') refreshMineData();
+    if (tab === 'fav') refreshFavs();
   }
 
   // ---------------- 广场 ----------------
@@ -349,23 +352,10 @@
     }
   }
 
-  function renderMarketGrid() {
-    const grid = $('marketGrid');
-    if (state.marketSeq === 0) return;
-    if (!state.market.length) {
-      grid.innerHTML = `
-        <div class="center-note">
-          <div style="font-size:30px;margin-bottom:6px;">🔍</div>
-          <div style="font-size:14px;font-weight:700;">${esc(t('emptyMarket'))}</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t('emptyMarketSub'))}</div>
-        </div>`;
-      $('loadMoreBtn').classList.add('hidden');
-      return;
-    }
-    grid.innerHTML = state.market.map(it => {
-      const img = safeImg(it.photos && it.photos[0]);
-      const n = (it.photos || []).length;
-      return `
+  function cardHtml(it) {
+    const img = safeImg(it.photos && it.photos[0]);
+    const n = (it.photos || []).length;
+    return `
         <div class="item-card" data-item="${esc(it.id)}">
           <div class="item-thumb">
             ${img ? `<img src="${esc(img)}" alt="" loading="lazy" />` : '<span class="thumb-placeholder">📦</span>'}
@@ -382,13 +372,79 @@
             </div>
           </div>
         </div>`;
-    }).join('');
+  }
+
+  async function refreshFavs() {
+    if (!state.cred) return;
+    try {
+      const res = await rpc('my_favs', authParams());
+      if (res.error) return;
+      state.favItems = res.items;
+      state.favIds = new Set(res.items.map(x => x.id));
+      renderFavs();
+      updateFavBtn();
+    } catch (e) { /* 静默 */ }
+  }
+
+  function renderFavs() {
+    $('favGrid').innerHTML = state.favItems.length
+      ? state.favItems.map(cardHtml).join('')
+      : `<div class="center-note"><div style="font-size:30px;margin-bottom:6px;">⭐</div><div style="font-size:13px;line-height:1.5;">${esc(t('noFav'))}</div></div>`;
+  }
+
+  function updateFavBtn() {
+    const on = state.detailOpen && state.favIds.has(state.detailOpen);
+    $('detailFav').textContent = on ? '♥' : '♡';
+    $('detailFav').classList.toggle('on', !!on);
+  }
+
+  async function toggleFav() {
+    const id = state.detailOpen;
+    if (!id) return;
+    const btn = $('detailFav');
+    btn.disabled = true;
+    try {
+      const res = await rpc('toggle_fav', authParams({ p_item: id }));
+      if (res.error === 'LIMIT') return toast(t('favLimit'));
+      if (handleErr(res)) return;
+      if (res.fav) {
+        state.favIds.add(id);
+        const it = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id);
+        if (it && !state.favItems.some(x => x.id === id)) state.favItems.unshift(it);
+      } else {
+        state.favIds.delete(id);
+        state.favItems = state.favItems.filter(x => x.id !== id);
+      }
+      toast(t(res.fav ? 'favOn' : 'favOff'));
+      renderFavs();
+      updateFavBtn();
+    } catch (e) {
+      toast(t('netError'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderMarketGrid() {
+    const grid = $('marketGrid');
+    if (state.marketSeq === 0) return;
+    if (!state.market.length) {
+      grid.innerHTML = `
+        <div class="center-note">
+          <div style="font-size:30px;margin-bottom:6px;">🔍</div>
+          <div style="font-size:14px;font-weight:700;">${esc(t('emptyMarket'))}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t('emptyMarketSub'))}</div>
+        </div>`;
+      $('loadMoreBtn').classList.add('hidden');
+      return;
+    }
+    grid.innerHTML = state.market.map(cardHtml).join('');
     $('loadMoreBtn').classList.toggle('hidden', state.marketDone);
   }
 
   // ---------------- 详情 / 买家请求 ----------------
   function openItemDetail(itemId, refresh) {
-    const it = state.market.find(x => x.id === itemId);
+    const it = state.market.find(x => x.id === itemId) || state.favItems.find(x => x.id === itemId);
     if (!it) return;
     const me = state.cred && state.cred.id;
     const req = state.sentByItem[it.id];
@@ -469,6 +525,7 @@
       try { history.pushState({ detail: itemId }, ''); state.detailPushed = true; } catch (e) {}
     }
     state.detailOpen = itemId;
+    updateFavBtn();
   }
 
   // 关闭详情页。viaBack=true 表示由浏览器返回键触发（历史记录已经退回）
@@ -828,6 +885,11 @@
     $('replyConfirmBtn').addEventListener('click', confirmReply);
 
     $('detailBack').addEventListener('click', () => closeDetail());
+    $('detailFav').addEventListener('click', toggleFav);
+    $('favGrid').addEventListener('click', e => {
+      const card = e.target.closest('[data-item]');
+      if (card) openItemDetail(card.dataset.item);
+    });
     window.addEventListener('popstate', () => closeDetail(true));
     $('itemModal').addEventListener('click', e => {
       const chip = e.target.closest('[data-preset]');
@@ -901,6 +963,7 @@
     $('view-market').classList.remove('hidden');
     await loadMarket(true);
     refreshMineData();
+    refreshFavs();
   }
 
   boot();
