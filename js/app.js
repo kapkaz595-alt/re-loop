@@ -255,6 +255,21 @@
   }
 
 
+
+  /* ---------- 大图查看 ---------- */
+  function openViewer(photos, start) {
+    const v = document.createElement('div');
+    v.className = 'viewer';
+    v.innerHTML = '<div class="viewer-track">' + photos.map(s => '<div class="viewer-slide"><img src="' + esc(s) + '" alt="" /></div>').join('') + '</div>' +
+      '<button type="button" class="viewer-close">✕</button>' + (photos.length > 1 ? '<span class="viewer-count"></span>' : '');
+    document.body.appendChild(v);
+    const tr = v.querySelector('.viewer-track'), cnt = v.querySelector('.viewer-count');
+    tr.scrollLeft = start * tr.clientWidth;
+    const upd = () => { if (cnt) cnt.textContent = (Math.round(tr.scrollLeft / tr.clientWidth) + 1) + '/' + photos.length; };
+    upd(); tr.addEventListener('scroll', upd, { passive: true });
+    v.addEventListener('click', () => v.remove());
+  }
+
   /* ---------- 安装到屏幕 ---------- */
   let deferredInstall = null;
   const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -549,6 +564,13 @@
         const i = Math.round(g.scrollLeft / g.clientWidth) + 1;
         $('dCount').textContent = i + '/' + photos.length;
       }, { passive: true });
+    }
+
+    if (g && photos.length) {
+      g.addEventListener('click', e => {
+        if (e.target.tagName !== 'IMG') return;
+        openViewer(photos, Math.round(g.scrollLeft / g.clientWidth));
+      });
     }
 
     $('itemModal').classList.add('show');
