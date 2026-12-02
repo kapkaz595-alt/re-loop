@@ -253,8 +253,10 @@
     }
   }
 
+  const DLG = { kk: { ok: 'Иә', no: 'Жоқ' }, ru: { ok: 'Да', no: 'Отмена' }, zh: { ok: '确定', no: '取消' } };
+
   async function switchNewId() {
-    if (!confirm(t('confirmNewId'))) return;
+    if (!(await askConfirm(t('confirmNewId'), DLG[state.lang].ok, DLG[state.lang].no))) return;
     try {
       await newProfile();
       state.secretVisible = false;
@@ -772,7 +774,7 @@
   }
 
   async function deleteItem(id) {
-    if (!confirm(t('confirmDelete'))) return;
+    if (!(await askConfirm(t('confirmDelete'), DLG[state.lang].ok, DLG[state.lang].no))) return;
     try {
       const res = await rpc('delete_item', authParams({ p_item: id }));
       if (handleErr(res)) return;
