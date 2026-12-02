@@ -218,6 +218,7 @@
   }
 
   function renderAccount() {
+    renderInstall();
     if (!state.cred) return;
     $('headerUserId').textContent = state.cred.id;
     $('meTickets').textContent = state.tickets == null ? '–' : state.tickets;
@@ -253,6 +254,35 @@
     }
   }
 
+
+  /* ---------- 安装到屏幕 ---------- */
+  let deferredInstall = null;
+  const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function renderInstall() {
+    const btn = $('installBtn'); if (!btn) return;
+    let done = isStandalone();
+    try { if (localStorage.getItem('reloop_installed') === '1') done = true; } catch (e) {}
+    btn.disabled = done;
+    btn.textContent = t(done ? 'installed' : 'installBtn');
+    if (done) $('installHint').classList.add('hidden');
+  }
+  async function doInstall() {
+    if (deferredInstall) {
+      deferredInstall.prompt();
+      try { const r = await deferredInstall.userChoice; if (r.outcome === 'accepted') markInstalled(); } catch (e) {}
+      deferredInstall = null;
+      return;
+    }
+    const h = $('installHint');
+    h.textContent = t(isIos() ? 'installHintIos' : 'installHintAndroid');
+    h.classList.remove('hidden');
+  }
+  function markInstalled() { try { localStorage.setItem('reloop_installed', '1'); } catch (e) {} renderInstall(); }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener('appinstalled', markInstalled);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
   const DLG = { kk: { ok: 'Иә', no: 'Жоқ' }, ru: { ok: 'Да', no: 'Отмена' }, zh: { ok: '确定', no: '取消' } };
 
   async function switchNewId() {
@@ -272,6 +302,7 @@
 
   // ---------------- 语言 ----------------
   function applyLang() {
+    setTimeout(renderInstall, 0);
     document.documentElement.lang = state.lang;
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
@@ -924,6 +955,7 @@
     });
     $('recoverBtn').addEventListener('click', recover);
     $('newIdBtn').addEventListener('click', switchNewId);
+    $('installBtn').addEventListener('click', doInstall);
     $('logoutBtn').addEventListener('click', () => {
       $('logoutPanel').classList.remove('hidden');
       $('logoutBtn').classList.add('hidden');
