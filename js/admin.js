@@ -110,7 +110,7 @@
     }
     const d = e.target.closest('[data-del]');
     if (d) {
-      if (!confirm('彻底删除？图片和买家请求也会一起删除')) return;
+      if (!(await askConfirm('彻底删除？图片和买家请求也会一起删除'))) return;
       d.disabled = true;
       const { data, error } = await sb.rpc('admin_delete_item', { p_item: d.dataset.del });
       if (error) { d.disabled = false; return toast('删除失败'); }
@@ -125,7 +125,7 @@
   });
 
   $('purgeBtn').addEventListener('click', async () => {
-    if (!confirm('清空所有“用户已删除”的帖子和图片？')) return;
+    if (!(await askConfirm('清空所有“用户已删除”的帖子和图片？'))) return;
     const btn = $('purgeBtn'); btn.disabled = true;
     try {
       const { data, error } = await sb.rpc('admin_purge_deleted');
@@ -140,7 +140,7 @@
   });
 
   $('cleanupBtn').addEventListener('click', async () => {
-    if (!confirm('删除 24 小时前上传、但没被任何帖子使用的图片？')) return;
+    if (!(await askConfirm('删除 24 小时前上传、但没被任何帖子使用的图片？'))) return;
     const btn = $('cleanupBtn'); btn.disabled = true; btn.textContent = '清理中...';
     try {
       const d = await worker('/admin/cleanup');
