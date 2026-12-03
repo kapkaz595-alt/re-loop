@@ -22,6 +22,7 @@
     marketOffset: 0,
     marketDone: false,
     marketSeq: 0,
+    extra: {},           // 分享链接/相似商品里的详情缓存
     sentByItem: {},      // item_id -> request
     myItems: [],
     sent: [],
@@ -58,6 +59,18 @@
     const c = cityName(it.city, it.city_custom);
     return it.spot ? c + ' · ' + it.spot : c;
   }
+
+  function timeAgo(d) {
+    if (!d) return '';
+    const s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);
+    if (s < 120) return t('tJust');
+    if (s < 3600) return t('tMin', { n: Math.floor(s / 60) });
+    if (s < 86400) return t('tHour', { n: Math.floor(s / 3600) });
+    if (s < 86400 * 30) return t('tDay', { n: Math.floor(s / 86400) });
+    return t('tMonth', { n: Math.floor(s / 86400 / 30) });
+  }
+  function condTag(it) { return it.cond != null ? t('cond' + it.cond) : ''; }
+  function negTag(it) { return it.negotiable != null ? t('neg' + it.negotiable) : ''; }
 
   function price(n) {
     return Number(n).toLocaleString('ru-RU') + ' ₸';
@@ -120,9 +133,10 @@
     const map = {
       LOCKED: 'locked', RATE_LIMIT: 'rateLimit', LIMIT: 'limitPublish',
       PHONE_IN_TEXT: 'phoneInText', BAD_PHONE: 'badPhone', NO_TICKETS: 'noTickets',
-      BAD_INPUT: 'needTitlePrice', AUTH: 'recoverBad'
+      BAD_INPUT: 'needTitlePrice', AUTH: 'recoverBad', BANNED: 'bannedMsg'
     };
-    toast(t(map[res.error] || 'netError'));
+    if (res.error === 'NEW_ID_LIMIT') toast(t('newIdLimit', { n: res.days || 30 }));
+    else toast(t(map[res.error] || 'netError'));
     return true;
   }
 
@@ -198,8 +212,24 @@
     return null;
   }
 
-  async function newProfile() {
-    const res = await rpc('create_profile');
+  function deviceKey() {
+    let k = lsGet('reloop_dev') || cookieGetKey('reloop_dev');
+    if (!/^[A-Za-z0-9]{16,40}$/.test(k || '')) {
+      const a = new Uint8Array(12);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      k = Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
+    }
+    try { localStorage.setItem('reloop_dev', k); } catch (e) {}
+    try { document.cookie = 'reloop_dev=' + k + ';max-age=63072000;path=/;SameSite=Lax'; } catch (e) {}
+    return k;
+  }
+  function cookieGetKey(n) {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+    return m ? m[1] : '';
+  }
+
+  async function newProfile(auto) {
+    const res = await rpc('create_profile', { p_device: deviceKey(), p_auto: !!auto });
     if (res.error) { handleErr(res); throw new Error(res.error); }
     saveCred({ id: res.id, secret: res.secret });
     state.tickets = res.tickets;
@@ -214,7 +244,7 @@
       if (!res.error) { state.tickets = res.tickets; saveCred(c); return; }
       if (res.error === 'LOCKED') { toast(t('locked')); return; }
     }
-    await newProfile();
+    await newProfile(true);
   }
 
   function renderAccount() {
@@ -301,9 +331,9 @@
   const DLG = { kk: { ok: 'Иә', no: 'Жоқ' }, ru: { ok: 'Да', no: 'Отмена' }, zh: { ok: '确定', no: '取消' } };
 
   async function switchNewId() {
-    if (!(await askConfirm(t('confirmNewId'), DLG[state.lang].ok, DLG[state.lang].no))) return;
+    if (!(await askConfirm(t('confirmNewId'), DLG[state.lang].ok, t('dlgCancel')))) return;
     try {
-      await newProfile();
+      await newProfile(false);
       state.secretVisible = false;
       renderAccount();
       hideModal('accountModal');
@@ -311,8 +341,14 @@
       await refreshMineData();
       renderMarketGrid();
     } catch (e) {
-      if (e.message !== 'RATE_LIMIT') toast(t('netError'));
+      if (!['RATE_LIMIT', 'NEW_ID_LIMIT', 'BANNED'].includes(e.message)) toast(t('netError'));
     }
+  }
+
+  function fillSimple(id, vals, label) {
+    const s = $(id); const cur = s.value;
+    s.innerHTML = '<option value="">' + esc(t('pickPh')) + '</option>' + vals.map(v => '<option value="' + v + '">' + esc(label(v)) + '</option>').join('');
+    s.value = cur;
   }
 
   // ---------------- 语言 ----------------
@@ -326,6 +362,8 @@
 
     renderCats();
     renderHot();
+    fillSimple('pubCond', ['0', '1', '2', '3'], i => t('cond' + i));
+    fillSimple('pubNeg', ['0', '1'], i => t('neg' + i));
     const cSel = $('pubCat');
     const cVal = cSel.value || 'electronics';
     const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
@@ -412,11 +450,12 @@
           <div class="item-body">
             <div class="item-title">${esc(it.title)}</div>
             <div>
-              <div class="item-price">${price(it.price)}</div>
+              <div class="item-price">${price(it.price)}${negTag(it) && it.negotiable === 1 ? ' <span class="neg-tag">' + esc(negTag(it)) + '</span>' : ''}</div>
               <div class="item-meta">
                 <span class="item-loc">📍 ${esc(locText(it))}</span>
                 ${state.sentByItem[it.id] ? '<span>✉️</span>' : ''}
               </div>
+              <div class="item-sub">${condTag(it) ? '<span>' + esc(condTag(it)) + '</span>' : ''}<span>${esc(timeAgo(it.approved_at))}</span></div>
             </div>
           </div>
         </div>`;
@@ -492,7 +531,7 @@
 
   // ---------------- 详情 / 买家请求 ----------------
   function openItemDetail(itemId, refresh) {
-    const it = state.market.find(x => x.id === itemId) || state.favItems.find(x => x.id === itemId);
+    const it = state.market.find(x => x.id === itemId) || state.favItems.find(x => x.id === itemId) || state.extra[itemId];
     if (!it) return;
     const me = state.cred && state.cred.id;
     const req = state.sentByItem[it.id];
@@ -546,16 +585,26 @@
         <div class="d-title">${esc(it.title)}</div>
         <div class="d-chips">
           ${cat ? `<span>${cat[1]} ${esc(cat[ci])}</span>` : ''}
+          ${condTag(it) ? `<span>✨ ${esc(condTag(it))}</span>` : ''}
+          ${negTag(it) ? `<span>💰 ${esc(negTag(it))}</span>` : ''}
           ${it.spot ? `<span>📍 ${esc(it.spot)}</span>` : ''}
-          <span>👤 ${esc(t('seller'))} ${esc(it.owner_id)}</span>
         </div>
+        <div class="d-stats" id="dStats">${esc(timeAgo(it.approved_at))}${it.views != null ? ' · 👁 ' + esc(t('stViews', { n: it.views })) : ''}</div>
+      </div>
+      <div class="d-card d-seller">
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:800;font-size:14px;">👤 ${esc(t('seller'))} ${esc(it.owner_id)}</div>
+          <div class="d-stats" id="dSeller"></div>
+        </div>
+        ${it.owner_id !== me ? `<button type="button" class="d-report" data-act="report" data-id="${esc(it.id)}">⚑ ${esc(t('reportBtn'))}</button>` : ''}
       </div>
       <div class="d-card">
         <div class="d-h">${esc(t('descTitle'))}</div>
         <p class="d-desc">${esc(it.descr || t('noDesc'))}</p>
       </div>
       ${extra}
-      <div class="d-safe">${esc(t('safeTip'))}</div>`;
+      <div class="d-safe">${esc(t('safeTip'))}</div>
+      <div id="dSimilar"></div>`;
     $('detailBar').innerHTML = bar;
 
     const g = $('dGallery');
@@ -581,6 +630,56 @@
     }
     state.detailOpen = itemId;
     updateFavBtn();
+    loadDetailExtra(it);
+  }
+
+  // 详情页补充：浏览数（只在本次访问首次计数）、收藏/咨询数、卖家信息、相似商品
+  async function loadDetailExtra(it) {
+    state.detailExtraFor = it.id;
+    const own = state.cred && it.owner_id === state.cred.id;
+    let count = false;
+    try {
+      const seen = JSON.parse(sessionStorage.getItem('reloop_seen') || '[]');
+      if (!own && !seen.includes(it.id)) { count = true; seen.push(it.id); sessionStorage.setItem('reloop_seen', JSON.stringify(seen.slice(-200))); }
+    } catch (e) { count = !own; }
+    try {
+      const d = await rpc('item_detail', { p_item: it.id, p_count: count });
+      if (d && !d.error && state.detailOpen === it.id) {
+        const parts = [timeAgo(d.approved_at), '👁 ' + t('stViews', { n: d.views }), '⭐ ' + t('stFavs', { n: d.fav_count }), '💬 ' + t('stAsks', { n: d.req_count })];
+        if ($('dStats')) $('dStats').textContent = parts.filter(Boolean).join(' · ');
+        const days = Math.max(1, Math.floor((Date.now() - new Date(d.seller_since).getTime()) / 86400000));
+        if ($('dSeller')) $('dSeller').textContent = t('sSince', { n: days }) + ' · ' + t('sItems', { n: d.seller_items });
+      }
+    } catch (e) {}
+    try {
+      const list = await rpc('get_market', { p_city: '', p_kw: '', p_offset: 0, p_category: it.category || '', p_sort: 'new' });
+      const sim = (Array.isArray(list) ? list : []).filter(x => x.id !== it.id).slice(0, 6);
+      sim.forEach(x => { state.extra[x.id] = x; });
+      if (sim.length && state.detailOpen === it.id && $('dSimilar')) {
+        $('dSimilar').innerHTML = `<div class="d-h" style="margin:14px 14px 6px;">${esc(t('similarTitle'))}</div><div class="grid" style="padding:0 10px 14px;">${sim.map(cardHtml).join('')}</div>`;
+      }
+    } catch (e) {}
+  }
+
+  async function reportItem(id) {
+    const labels = [0, 1, 2, 3, 4].map(i => t('rep' + i));
+    const idx = await askChoice(t('reportTitle'), labels, t('dlgCancel'));
+    if (idx < 0) return;
+    try {
+      const res = await rpc('report_item', authParams({ p_item: id, p_reason: idx }));
+      if (handleErr(res)) return;
+      toast(t('reportOk'));
+    } catch (e) { toast(t('netError')); }
+  }
+
+  async function shareItem() {
+    const id = state.detailOpen; if (!id) return;
+    const url = location.origin + location.pathname + '?item=' + id;
+    const it = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id) || state.extra[id];
+    try {
+      if (navigator.share) { await navigator.share({ title: it ? it.title : 'RE-LOOP', url }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    copyText(url);
   }
 
   // 关闭详情页。viaBack=true 表示由浏览器返回键触发（历史记录已经退回）
@@ -703,11 +802,13 @@
         p_title: title, p_price: priceVal, p_city: city,
         p_city_custom: city === 'other' ? custom : null,
         p_spot: spot, p_descr: desc, p_photos: urls,
-        p_category: $('pubCat').value
+        p_category: $('pubCat').value,
+        p_cond: $('pubCond').value === '' ? null : Number($('pubCond').value),
+        p_negotiable: $('pubNeg').value === '' ? null : Number($('pubNeg').value)
       }));
       if (handleErr(res)) return;
 
-      ['pubTitle', 'pubPrice', 'pubSpot', 'pubCustomCity', 'pubDesc'].forEach(id => { $(id).value = ''; });
+      ['pubTitle', 'pubPrice', 'pubSpot', 'pubCustomCity', 'pubDesc', 'pubCond', 'pubNeg'].forEach(id => { $(id).value = ''; });
       state.draft.forEach(p => URL.revokeObjectURL(p.url));
       state.draft = [];
       renderPhotoSlots();
@@ -759,7 +860,7 @@
                 </div>
               </div>
             </div>
-            ${reqs.length ? `<div style="font-size:11.5px;color:var(--sub);margin-top:6px;">${esc(t('reqCount', { n: reqs.length }))}${reqs.some(r => !r.seller_phone) ? ' · <span style="color:var(--orange);font-weight:700;">' + esc(t('pending')) + '</span>' : ''}</div>` : ''}
+            ${reqs.length ? `<div style="font-size:11.5px;color:var(--sub);margin-top:6px;">${esc(t('reqCount', { n: reqs.length }))} · 👁 ${it.views || 0}${reqs.some(r => !r.seller_phone) ? ' · <span style="color:var(--orange);font-weight:700;">' + esc(t('pending')) + '</span>' : ''}</div>` : ''}
             <div style="text-align:right;margin-top:6px;">
               <button type="button" class="btn-ghost-danger" data-del="${esc(it.id)}">${esc(t('deleteItem'))}</button>
             </div>
@@ -827,7 +928,7 @@
   }
 
   async function deleteItem(id) {
-    if (!(await askConfirm(t('confirmDelete'), DLG[state.lang].ok, DLG[state.lang].no))) return;
+    if (!(await askConfirm(t('confirmDelete'), DLG[state.lang].ok, t('dlgCancel')))) return;
     try {
       const res = await rpc('delete_item', authParams({ p_item: id }));
       if (handleErr(res)) return;
@@ -941,6 +1042,7 @@
 
     $('detailBack').addEventListener('click', () => closeDetail());
     $('detailFav').addEventListener('click', toggleFav);
+    $('detailShare').addEventListener('click', shareItem);
     $('favGrid').addEventListener('click', e => {
       const card = e.target.closest('[data-item]');
       if (card) openItemDetail(card.dataset.item);
@@ -957,6 +1059,9 @@
       const act = e.target.closest('[data-act]');
       if (act && act.dataset.act === 'sendReq') return sendRequest(act.dataset.id, act);
       if (act && act.dataset.act === 'goMine') { closeDetail(); return switchTab('msgs'); }
+      if (act && act.dataset.act === 'report') return reportItem(act.dataset.id);
+      const sim = e.target.closest('#dSimilar [data-item]');
+      if (sim) { openItemDetail(sim.dataset.item, true); $('itemModalBody').scrollTop = 0; return; }
       const cp = e.target.closest('[data-copy]');
       if (cp) copyText(cp.dataset.copy);
     });
@@ -1020,6 +1125,19 @@
     await loadMarket(true);
     refreshMineData();
     refreshFavs();
+    openFromLink();
+  }
+
+  async function openFromLink() {
+    let id = '';
+    try { id = new URLSearchParams(location.search).get('item') || ''; } catch (e) {}
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    try {
+      const d = await rpc('item_detail', { p_item: id, p_count: false });
+      if (!d || d.error) return toast(t('netError'));
+      state.extra[d.id] = d;
+      openItemDetail(d.id);
+    } catch (e) {}
   }
 
   boot();
