@@ -8,7 +8,7 @@
   const PHONE_OK = /^\+?[0-9][0-9 ()-]{8,18}[0-9]$/;
 
   const $ = id => document.getElementById(id);
-
+ 
   const state = {
     lang: 'kk',
     cred: null,          // {id, secret}
