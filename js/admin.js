@@ -103,7 +103,7 @@
         </div>
         <div style="font-size:12px;color:var(--sub);margin-top:2px;">
           📍 ${esc(city(it.city, it.city_custom))}${it.spot ? ' · ' + esc(it.spot) : ''} · ${esc(it.owner_id)} ·
-          ${fmt(it.created_at)} · 请求 ${it.req_count} · 👁 ${it.views || 0}
+          ${fmt(it.created_at)} · 请求 ${it.req_count} · 👁 ${it.views || 0} · 粉丝 ${it.owner_followers || 0}
         </div>
         ${it.admin_note ? `<div style="font-size:12px;color:var(--orange);margin-top:4px;">备注：${esc(it.admin_note)}</div>` : ''}
         ${it.photos && it.photos.length ? `<div class="adm-photos">${it.photos.map(p => `<img src="${esc(p)}" data-zoom="${esc(p)}" loading="lazy" alt="" />`).join('')}</div>` : ''}
