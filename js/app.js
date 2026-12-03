@@ -22,6 +22,9 @@
     marketOffset: 0,
     marketDone: false,
     marketSeq: 0,
+    followIds: new Set(),
+    followList: [],
+    fans: 0,
     extra: {},           // 分享链接/相似商品里的详情缓存
     sentByItem: {},      // item_id -> request
     myItems: [],
@@ -362,6 +365,7 @@
 
     renderCats();
     renderHot();
+    if (state.cred) renderFollows();
     fillSimple('pubCond', ['0', '1', '2', '3'], i => t('cond' + i));
     fillSimple('pubNeg', ['0', '1'], i => t('neg' + i));
     const cSel = $('pubCat');
@@ -592,11 +596,11 @@
         <div class="d-stats" id="dStats">${esc(timeAgo(it.approved_at))}${it.views != null ? ' · 👁 ' + esc(t('stViews', { n: it.views })) : ''}</div>
       </div>
       <div class="d-card d-seller">
-        <div style="flex:1;min-width:0;">
-          <div style="font-weight:800;font-size:14px;">👤 ${esc(t('seller'))} ${esc(it.owner_id)}</div>
+        <div style="flex:1;min-width:0;cursor:pointer;" data-act="seller" data-id="${esc(it.owner_id)}">
+          <div style="font-weight:800;font-size:14px;">👤 ${esc(t('seller'))} ${esc(it.owner_id)} <span style="color:var(--muted);font-weight:600;">›</span></div>
           <div class="d-stats" id="dSeller"></div>
         </div>
-        ${it.owner_id !== me ? `<button type="button" class="d-report" data-act="report" data-id="${esc(it.id)}">⚑ ${esc(t('reportBtn'))}</button>` : ''}
+        ${it.owner_id !== me ? `<div class="d-side">${followBtnHtml(it.owner_id)}<button type="button" class="d-report" data-act="report" data-id="${esc(it.id)}">⚑ ${esc(t('reportBtn'))}</button></div>` : ''}
       </div>
       <div class="d-card">
         <div class="d-h">${esc(t('descTitle'))}</div>
@@ -648,7 +652,7 @@
         const parts = [timeAgo(d.approved_at), '👁 ' + t('stViews', { n: d.views }), '⭐ ' + t('stFavs', { n: d.fav_count }), '💬 ' + t('stAsks', { n: d.req_count })];
         if ($('dStats')) $('dStats').textContent = parts.filter(Boolean).join(' · ');
         const days = Math.max(1, Math.floor((Date.now() - new Date(d.seller_since).getTime()) / 86400000));
-        if ($('dSeller')) $('dSeller').textContent = t('sSince', { n: days }) + ' · ' + t('sItems', { n: d.seller_items });
+        if ($('dSeller')) $('dSeller').innerHTML = esc(t('sSince', { n: days }) + ' · ' + t('sItems', { n: d.seller_items }) + ' · ') + '<span class="f-count" data-f="' + esc(it.owner_id) + '">' + esc(t('followersN', { n: d.seller_followers })) + '</span>';
       }
     } catch (e) {}
     try {
@@ -659,6 +663,90 @@
         $('dSimilar').innerHTML = `<div class="d-h" style="margin:14px 14px 6px;">${esc(t('similarTitle'))}</div><div class="grid" style="padding:0 10px 14px;">${sim.map(cardHtml).join('')}</div>`;
       }
     } catch (e) {}
+  }
+
+  function followBtnHtml(id) {
+    const on = state.followIds.has(id);
+    return `<button type="button" class="btn-follow ${on ? 'on' : ''}" data-act="follow" data-seller="${esc(id)}">${esc(t(on ? 'followingBtn' : 'followBtn'))}</button>`;
+  }
+  function syncFollowBtns() {
+    document.querySelectorAll('[data-act="follow"]').forEach(b => {
+      const on = state.followIds.has(b.dataset.seller);
+      b.classList.toggle('on', on);
+      b.textContent = t(on ? 'followingBtn' : 'followBtn');
+    });
+  }
+
+  async function refreshFollows() {
+    if (!state.cred) return;
+    try {
+      const res = await rpc('my_follows', authParams());
+      if (res.error) return;
+      state.followList = res.following;
+      state.followIds = new Set(res.following.map(x => x.id));
+      state.fans = res.followers;
+      renderFollows();
+      syncFollowBtns();
+    } catch (e) {}
+  }
+  function renderFollows() {
+    $('fansTxt').textContent = t('myFans', { n: state.fans });
+    $('followList').innerHTML = state.followList.length
+      ? state.followList.map(f => `
+        <div class="follow-row" data-seller="${esc(f.id)}">
+          <span class="me-avatar" style="width:36px;height:36px;font-size:18px;">👤</span>
+          <span style="flex:1;min-width:0;"><b>${esc(f.id)}</b><br><small style="color:var(--sub);">${esc(t('itemsN', { n: f.items }))} · ${esc(t('followersN', { n: f.followers }))}</small></span>
+          <span style="color:var(--muted);">›</span>
+        </div>`).join('')
+      : `<div class="center-note" style="padding:12px 0;">${esc(t('noFollow'))}</div>`;
+  }
+
+  async function toggleFollow(sellerId, btn) {
+    if (!state.cred) return;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await rpc('toggle_follow', authParams({ p_seller: sellerId }));
+      if (handleErr(res)) return;
+      if (res.following) state.followIds.add(sellerId); else state.followIds.delete(sellerId);
+      syncFollowBtns();
+      document.querySelectorAll('.f-count[data-f="' + sellerId + '"]').forEach(el => { el.textContent = t('followersN', { n: res.followers }); });
+      refreshFollows();
+    } catch (e) { toast(t('netError')); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function openSeller(id) {
+    const box = $('sellerBody');
+    box.innerHTML = '<div class="boot"><div class="spinner"></div></div>';
+    $('sellerPage').classList.add('show');
+    try { history.pushState({ seller: id }, ''); state.sellerPushed = true; } catch (e) {}
+    try {
+      const p = state.cred ? { p_seller: id, p_id: state.cred.id, p_secret: state.cred.secret } : { p_seller: id };
+      const d = await rpc('seller_page', p);
+      if (!d || d.error) { box.innerHTML = '<div class="center-note">' + esc(t('noSellerItems')) + '</div>'; return; }
+      if (d.following) state.followIds.add(d.id); else if (state.cred) state.followIds.delete(d.id);
+      d.items.forEach(x => { state.extra[x.id] = x; });
+      const days = Math.max(1, Math.floor((Date.now() - new Date(d.since).getTime()) / 86400000));
+      const own = state.cred && d.id === state.cred.id;
+      box.innerHTML = `
+        <div class="seller-head">
+          <span class="me-avatar" style="width:64px;height:64px;font-size:32px;">👤</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:20px;font-weight:900;">${esc(d.id)}</div>
+            <div class="d-stats" style="margin-top:4px;">${esc(t('sSince', { n: days }))} · ${esc(t('itemsN', { n: d.items.length }))}</div>
+            <div class="d-stats" style="margin-top:2px;"><span class="f-count" data-f="${esc(d.id)}">${esc(t('followersN', { n: d.followers }))}</span></div>
+          </div>
+          ${own ? '' : followBtnHtml(d.id)}
+        </div>
+        <div class="d-h" style="margin:14px 14px 8px;">${esc(t('sellerItemsTitle'))}</div>
+        ${d.items.length ? `<div class="grid" id="sellerGrid" style="padding:0 10px 20px;">${d.items.map(cardHtml).join('')}</div>` : `<div class="center-note">${esc(t('noSellerItems'))}</div>`}`;
+    } catch (e) { box.innerHTML = '<div class="center-note">' + esc(t('netError')) + '</div>'; }
+  }
+  function closeSeller(viaBack) {
+    if (!$('sellerPage').classList.contains('show')) return;
+    $('sellerPage').classList.remove('show');
+    if (!viaBack && state.sellerPushed) { state.sellerPushed = false; try { history.back(); } catch (e) {} }
+    else state.sellerPushed = false;
   }
 
   async function reportItem(id) {
@@ -1047,7 +1135,27 @@
       const card = e.target.closest('[data-item]');
       if (card) openItemDetail(card.dataset.item);
     });
-    window.addEventListener('popstate', () => closeDetail(true));
+    window.addEventListener('popstate', () => {
+      if ($('sellerPage').classList.contains('show')) closeSeller(true);
+      else closeDetail(true);
+    });
+    $('sellerBack').addEventListener('click', () => closeSeller());
+    $('sellerPage').addEventListener('click', e => {
+      const f = e.target.closest('[data-act="follow"]');
+      if (f) return toggleFollow(f.dataset.seller, f);
+      const card = e.target.closest('[data-item]');
+      if (card) {
+        $('sellerPage').classList.remove('show');
+        state.sellerPushed = false;
+        try { history.replaceState({ detail: card.dataset.item }, ''); } catch (e2) {}
+        openItemDetail(card.dataset.item, true);
+        $('itemModalBody').scrollTop = 0;
+      }
+    });
+    $('followList').addEventListener('click', e => {
+      const r = e.target.closest('[data-seller]');
+      if (r) openSeller(r.dataset.seller);
+    });
     $('itemModal').addEventListener('click', e => {
       const chip = e.target.closest('[data-preset]');
       if (chip) {
@@ -1060,6 +1168,8 @@
       if (act && act.dataset.act === 'sendReq') return sendRequest(act.dataset.id, act);
       if (act && act.dataset.act === 'goMine') { closeDetail(); return switchTab('msgs'); }
       if (act && act.dataset.act === 'report') return reportItem(act.dataset.id);
+      if (act && act.dataset.act === 'seller') return openSeller(act.dataset.id);
+      if (act && act.dataset.act === 'follow') return toggleFollow(act.dataset.seller, act);
       const sim = e.target.closest('#dSimilar [data-item]');
       if (sim) { openItemDetail(sim.dataset.item, true); $('itemModalBody').scrollTop = 0; return; }
       const cp = e.target.closest('[data-copy]');
@@ -1125,6 +1235,7 @@
     await loadMarket(true);
     refreshMineData();
     refreshFavs();
+    refreshFollows();
     openFromLink();
   }
 
