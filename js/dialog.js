@@ -28,7 +28,7 @@
       document.body.appendChild(m);
     });
   };
-
+ 
   window.askChoice = function (title, labels, cancel) {
     return new Promise(function (resolve) {
       var m = document.createElement('div'); m.className = 'dlg-mask';
