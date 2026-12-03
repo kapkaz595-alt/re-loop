@@ -19,8 +19,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>RE-LOOP</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203e" />
-  <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.detail-scroll{flex:1;overflow-y:auto}</style>
+  <link rel="stylesheet" href="css/style.css?v=20261203f" />
+  <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.seller-page{z-index:110}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
 
@@ -159,6 +159,10 @@
         <span class="me-chev">›</span>
       </button>
       <div class="panel">
+        <div class="panel-title"><span data-i18n="followTitle"></span><span id="fansTxt" class="badge badge-green"></span></div>
+        <div id="followList"></div>
+      </div>
+      <div class="panel">
         <div class="panel-title"><span data-i18n="myItems"></span></div>
         <div id="myItemsList"></div>
       </div>
@@ -253,6 +257,12 @@
     <div class="detail-bar" id="detailBar"></div>
   </div>
 
+  <!-- 卖家主页 -->
+  <div id="sellerPage" class="detail-page seller-page">
+    <button type="button" class="detail-back" id="sellerBack" aria-label="Back">‹</button>
+    <div class="detail-scroll" id="sellerBody"></div>
+  </div>
+
   <!-- 卖家留号 -->
   <div id="replyPhoneModal" class="modal-mask">
     <div class="modal-sheet">
@@ -269,9 +279,9 @@
     </div>
   </div>
 
-  <script src="js/dialog.js?v=20261203e"></script>
-  <script src="js/config.js?v=20261203e"></script>
-  <script src="js/i18n.js?v=20261203e"></script>
-  <script src="js/app.js?v=20261203e"></script>
+  <script src="js/dialog.js?v=20261203f"></script>
+  <script src="js/config.js?v=20261203f"></script>
+  <script src="js/i18n.js?v=20261203f"></script>
+  <script src="js/app.js?v=20261203f"></script>
 </body>
 </html>
