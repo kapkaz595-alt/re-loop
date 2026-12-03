@@ -14,7 +14,7 @@
   </script>
   <meta name="robots" content="noindex, nofollow" />
   <title>RE-LOOP 后台审核</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203b" />
+  <link rel="stylesheet" href="css/style.css?v=20261203e" />
   <style>
     .app-wrapper { padding-bottom: 24px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
@@ -24,6 +24,14 @@
     .adm-photos { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0; }
     .adm-photos img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; flex-shrink: 0; cursor: zoom-in; }
     .adm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: var(--bg); border-radius: 10px; padding: 8px; text-align: center; }
+    .stat b { display: block; font-size: 18px; font-weight: 900; }
+    .stat span { font-size: 11px; color: var(--sub); }
+    .tag { font-size: 11px; font-weight: 800; border-radius: 5px; padding: 1px 6px; margin-left: 4px; }
+    .tag-red { background: #FFF1F0; color: #CF1322; }
+    .tag-blue { background: #E6F4FF; color: #0958D9; }
+    .adm-chk { margin-right: 6px; transform: scale(1.2); }
     .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 200; }
     .zoom.show { display: flex; }
     .zoom img { max-width: 96%; max-height: 92vh; }
@@ -48,12 +56,16 @@
     </main>
 
     <main id="adminView" class="container hidden">
+      <div class="panel" style="padding:10px 12px;"><div id="stats" class="stats-grid"></div></div>
       <div class="tabs" id="tabs">
         <button class="btn btn-outline btn-sm on" data-s="pending">待审核 <span id="c_pending"></span></button>
         <button class="btn btn-outline btn-sm" data-s="approved">已上架 <span id="c_approved"></span></button>
         <button class="btn btn-outline btn-sm" data-s="rejected">已拒绝(隐形) <span id="c_rejected"></span></button>
         <button class="btn btn-outline btn-sm" data-s="deleted">用户已删除 <span id="c_deleted"></span></button>
         <button class="btn btn-outline btn-sm" data-s="all">全部</button>
+        <button class="btn btn-outline btn-sm" data-s="reports">举报 <span id="c_reports"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="banned">封禁 <span id="c_banned"></span></button>
+        <button class="btn btn-outline btn-sm" data-s="requests">留号记录</button>
         <button class="btn btn-outline btn-sm" id="refreshBtn">↻ 刷新</button>
       </div>
       <div class="panel" style="padding:10px 12px;">
@@ -65,6 +77,14 @@
           <button class="btn btn-outline btn-sm" id="cleanupBtn">清理孤立图片</button>
         </div>
       </div>
+      <div id="itemTools">
+        <input id="searchQ" type="search" class="form-control" placeholder="搜索标题 / 描述 / 用户ID" style="margin-bottom:8px;" />
+        <div class="adm-actions" style="margin-bottom:10px;">
+          <label style="font-size:13px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="selAll" /> 全选</label>
+          <button class="btn btn-primary btn-sm" style="width:auto;" id="batchOk">批量通过</button>
+          <button class="btn btn-outline btn-sm" id="batchNo">批量拒绝</button>
+        </div>
+      </div>
       <div id="list"></div>
     </main>
   </div>
@@ -73,9 +93,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>window.supabase || document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
-  <script src="js/dialog.js?v=20261203b"></script>
-  <script src="js/config.js?v=20261203b"></script>
-  <script src="js/i18n.js?v=20261203b"></script>
-  <script src="js/admin.js?v=20261203b"></script>
+  <script src="js/dialog.js?v=20261203e"></script>
+  <script src="js/config.js?v=20261203e"></script>
+  <script src="js/i18n.js?v=20261203e"></script>
+  <script src="js/admin.js?v=20261203e"></script>
 </body>
 </html>
