@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>RE-LOOP</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203b" />
+  <link rel="stylesheet" href="css/style.css?v=20261203e" />
   <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
@@ -102,6 +102,13 @@
         <div class="form-group">
           <label data-i18n="priceLabel"></label>
           <input type="number" id="pubPrice" class="form-control" min="1" inputmode="numeric" data-i18n-ph="pricePh" />
+        </div>
+
+        <div class="form-group">
+          <div class="two-col">
+            <div><label data-i18n="condLabel"></label><select id="pubCond" class="form-control"></select></div>
+            <div><label data-i18n="negLabel"></label><select id="pubNeg" class="form-control"></select></div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -240,6 +247,7 @@
   <!-- 商品详情 -->
   <div id="itemModal" class="detail-page">
     <button type="button" class="detail-back" id="detailBack" aria-label="Back">‹</button>
+    <button type="button" class="detail-fav detail-share" id="detailShare" aria-label="Share">⤴</button>
     <button type="button" class="detail-fav" id="detailFav" aria-label="Favorite">♡</button>
     <div class="detail-scroll" id="itemModalBody"></div>
     <div class="detail-bar" id="detailBar"></div>
@@ -261,9 +269,9 @@
     </div>
   </div>
 
-  <script src="js/dialog.js?v=20261203b"></script>
-  <script src="js/config.js?v=20261203b"></script>
-  <script src="js/i18n.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261203b"></script>
+  <script src="js/dialog.js?v=20261203e"></script>
+  <script src="js/config.js?v=20261203e"></script>
+  <script src="js/i18n.js?v=20261203e"></script>
+  <script src="js/app.js?v=20261203e"></script>
 </body>
 </html>
