@@ -950,3 +950,13 @@ select.form-control { background-color: #FAFAFB; }
 .d-report { flex-shrink: 0; border: 1px solid var(--border); background: #fff; color: var(--sub); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
 .detail-share { right: 56px; font-size: 20px; }
 #dSimilar .grid { margin: 0; }
+
+/* ---------- v3：关注 / 卖家主页 ---------- */
+.d-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.btn-follow { border: none; background: var(--primary, #FF5A36); color: #fff; border-radius: 16px; padding: 7px 14px; font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.btn-follow.on { background: #F0F1F4; color: var(--sub, #6B7280); }
+.btn-follow:disabled { opacity: .6; }
+.seller-page { z-index: 110; }
+.seller-head { display: flex; align-items: center; gap: 12px; padding: calc(56px + env(safe-area-inset-top)) 14px 14px; background: linear-gradient(180deg, #FFF1EC 0%, #F6F7F9 100%); }
+.follow-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); cursor: pointer; font-size: 14px; }
+.follow-row:first-child { border-top: none; }
