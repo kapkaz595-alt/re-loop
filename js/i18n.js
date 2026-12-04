@@ -139,7 +139,7 @@ window.I18N = {
     sortBudget: '10 000 ₸-ге дейін',
     lang: 'Тіл'
   },
-
+ 
   ru: {
     langName: 'РУС',
     kzTag: 'Казахстан',
