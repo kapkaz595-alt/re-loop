@@ -22,7 +22,8 @@
     marketOffset: 0,
     marketDone: false,
     marketSeq: 0,
-    shop: { name: 'RE-LOOP', whatsapp: '' },
+    shop: { name: 'RE-LOOP', whatsapp: '', hot: '', hours: '', notice: '', faq: '' },
+    home: { banners: [], cats: null, new: [], sale: [], rec: [] },
     specSel: {},
     followIds: new Set(),
     followList: [],
@@ -367,6 +368,8 @@
 
     renderCats();
     renderHot();
+    renderSections();
+    renderMsgs();
     if (state.cred) renderFollows();
     fillSimple('pubCond', ['0', '1', '2', '3'], i => t('cond' + i));
     fillSimple('pubNeg', ['0', '1'], i => t('neg' + i));
@@ -396,14 +399,98 @@
 
   function renderCats() {
     const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
-    $('catGrid').innerHTML = CATS.map(c => `
+    const cnt = state.home.cats;
+    // 只显示里面有商品的分类（选中的始终保留）
+    const list = CATS.filter(c => !cnt || cnt[c[0]] > 0 || state.category === c[0]);
+    $('catGrid').classList.toggle('hidden', !list.length);
+    $('catGrid').innerHTML = list.map(c => `
       <button type="button" class="cat ${state.category === c[0] ? 'on' : ''}" data-cat="${c[0]}">
         <span class="cat-ico">${c[1]}</span><span class="cat-name">${esc(c[ci])}</span>
       </button>`).join('');
   }
 
   function renderHot() {
-    $('hotRow').innerHTML = HOT[state.lang].map(k => `<button type="button" data-kw="${esc(k)}">${esc(k)}</button>`).join('');
+    const words = (state.shop.hot || '').split(/[,，、\n]/).map(s => s.trim()).filter(Boolean).slice(0, 8);
+    $('hotRow').classList.toggle('hidden', !words.length);
+    $('hotRow').innerHTML = words.map(k => `<button type="button" data-kw="${esc(k)}">${esc(k)}</button>`).join('');
+  }
+
+  // ---------------- 首页：横幅 / 分块 ----------------
+  let bannerTimer = null;
+  function renderBanners() {
+    const bs = state.home.banners.map(b => Object.assign({}, b, { image: safeImg(b.image) })).filter(b => b.image);
+    clearInterval(bannerTimer);
+    $('bannerBox').classList.toggle('hidden', !bs.length);
+    if (!bs.length) return;
+    $('bannerTrack').innerHTML = bs.map((b, i) => `<div class="b-slide" data-bi="${i}"><img src="${esc(b.image)}" alt="" /></div>`).join('');
+    $('bannerDots').innerHTML = bs.length > 1 ? bs.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') : '';
+    const tr = $('bannerTrack');
+    tr.scrollLeft = 0;
+    tr._bs = bs;
+    tr.onscroll = () => {
+      const i = Math.round(tr.scrollLeft / tr.clientWidth);
+      document.querySelectorAll('#bannerDots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    };
+    if (bs.length > 1) {
+      bannerTimer = setInterval(() => {
+        if (document.hidden || $('view-market').classList.contains('hidden')) return;
+        const i = (Math.round(tr.scrollLeft / tr.clientWidth) + 1) % bs.length;
+        tr.scrollTo({ left: i * tr.clientWidth, behavior: 'smooth' });
+      }, 4000);
+    }
+  }
+
+  function renderSections() {
+    const blocks = [['rec', 'secRec'], ['sale', 'secSale'], ['new', 'secNew']]
+      .filter(([k]) => state.home[k] && state.home[k].length)
+      .map(([k, title]) => `
+        <div class="sec">
+          <div class="sec-title">${esc(t(title))}</div>
+          <div class="hscroll">${state.home[k].map(cardHtml).join('')}</div>
+        </div>`);
+    $('homeSections').innerHTML = blocks.join('');
+  }
+
+  function updateHomeVisibility() {
+    const filtered = !!(state.category || $('searchInput').value.trim());
+    $('homeSections').classList.toggle('hidden', filtered);
+    $('allTitle').classList.toggle('hidden', filtered || !($('homeSections').innerHTML.trim()));
+    $('bannerBox').classList.toggle('hidden', filtered || !state.home.banners.length);
+  }
+
+  async function loadHome() {
+    try {
+      const d = await rpc('home_data');
+      if (!d || d.error) return;
+      state.home = { banners: d.banners || [], cats: d.cats || {}, new: d.new || [], sale: d.sale || [], rec: d.rec || [] };
+      ['new', 'sale', 'rec'].forEach(k => state.home[k].forEach(x => { state.extra[x.id] = x; }));
+      renderBanners(); renderCats(); renderSections(); updateHomeVisibility();
+    } catch (e) {}
+  }
+
+  async function openItemById(id) {
+    const known = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id) || state.extra[id];
+    if (known) return openItemDetail(id);
+    try {
+      const d = await rpc('item_detail', { p_item: id, p_count: false });
+      if (!d || d.error) return toast(t('netError'));
+      state.extra[d.id] = d;
+      openItemDetail(d.id);
+    } catch (e) {}
+  }
+
+  function renderMsgs() {
+    const s = state.shop;
+    $('noticePanel').classList.toggle('hidden', !s.notice);
+    $('noticeTxt').textContent = s.notice || '';
+    $('hoursTxt').classList.toggle('hidden', !s.hours);
+    $('hoursTxt').textContent = s.hours ? '🕒 ' + t('hoursLabel') + '：' + s.hours : '';
+    const blocks = (s.faq || '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+    $('faqPanel').classList.toggle('hidden', !blocks.length);
+    $('faqList').innerHTML = blocks.map(b => {
+      const lines = b.split('\n');
+      return `<details class="faq"><summary>${esc(lines[0])}</summary><p>${esc(lines.slice(1).join('\n'))}</p></details>`;
+    }).join('');
   }
 
   // ---------------- 标签页 ----------------
@@ -663,7 +750,8 @@
     try {
       const s = await rpc('shop_info');
       if (s && !s.error) {
-        state.shop = { name: s.name || 'RE-LOOP', whatsapp: s.whatsapp || '' };
+        state.shop = { name: s.name || 'RE-LOOP', whatsapp: s.whatsapp || '', hot: s.hot || '', hours: s.hours || '', notice: s.notice || '', faq: s.faq || '' };
+        renderHot(); renderMsgs();
         const bt = document.querySelector('.brand-txt');
         if (bt && bt.firstChild) bt.firstChild.textContent = state.shop.name;
         document.title = state.shop.name;
@@ -1078,6 +1166,7 @@
     let searchTimer;
     $('searchInput').addEventListener('input', () => {
       clearTimeout(searchTimer);
+      updateHomeVisibility();
       searchTimer = setTimeout(() => loadMarket(true), 350);
     });
     $('cityFilter').addEventListener('change', () => loadMarket(true));
@@ -1086,12 +1175,14 @@
       if (!b) return;
       state.category = state.category === b.dataset.cat ? '' : b.dataset.cat;
       renderCats();
+      updateHomeVisibility();
       loadMarket(true);
     });
     $('hotRow').addEventListener('click', e => {
       const b = e.target.closest('[data-kw]');
       if (!b) return;
       $('searchInput').value = b.dataset.kw;
+      updateHomeVisibility();
       loadMarket(true);
     });
     $('sortTabs').addEventListener('click', e => {
@@ -1101,7 +1192,17 @@
       document.querySelectorAll('#sortTabs button').forEach(x => x.classList.toggle('on', x === b));
       loadMarket(true);
     });
-    $('banner').addEventListener('click', () => switchTab('publish'));
+    $('homeSections').addEventListener('click', e => {
+      const card = e.target.closest('[data-item]');
+      if (card) openItemDetail(card.dataset.item);
+    });
+    $('bannerTrack').addEventListener('click', e => {
+      const sl = e.target.closest('[data-bi]');
+      const b = sl && $('bannerTrack')._bs && $('bannerTrack')._bs[Number(sl.dataset.bi)];
+      if (!b) return;
+      if (b.link_item) return openItemById(b.link_item);
+      if (b.link_cat) { state.category = b.link_cat; renderCats(); updateHomeVisibility(); loadMarket(true); window.scrollTo({ top: 0 }); }
+    });
     $('loadMoreBtn').addEventListener('click', () => loadMarket(false));
 
     $('marketGrid').addEventListener('click', e => {
@@ -1250,6 +1351,7 @@
     $('bootView').classList.add('hidden');
     $('view-market').classList.remove('hidden');
     await loadMarket(true);
+    loadHome();
     await loadShop();
     refreshMineData();
     refreshFavs();
@@ -1259,13 +1361,7 @@
   async function openFromLink() {
     let id = '';
     try { id = new URLSearchParams(location.search).get('item') || ''; } catch (e) {}
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
-    try {
-      const d = await rpc('item_detail', { p_item: id, p_count: false });
-      if (!d || d.error) return toast(t('netError'));
-      state.extra[d.id] = d;
-      openItemDetail(d.id);
-    } catch (e) {}
+    if (/^[0-9a-f-]{36}$/i.test(id)) openItemById(id);
   }
 
   boot();
