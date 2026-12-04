@@ -25,7 +25,7 @@
   padding: 0;
   -webkit-tap-highlight-color: transparent;
 }
- 
+
 html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   background: var(--bg-outer);
@@ -960,3 +960,14 @@ select.form-control { background-color: #FAFAFB; }
 .seller-head { display: flex; align-items: center; gap: 12px; padding: calc(56px + env(safe-area-inset-top)) 14px 14px; background: linear-gradient(180deg, #FFF1EC 0%, #F6F7F9 100%); }
 .follow-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); cursor: pointer; font-size: 14px; }
 .follow-row:first-child { border-top: none; }
+
+/* ---------- v4：专柜模式 ---------- */
+#cityFilter, #banner, .privacy-tip { display: none !important; }
+.btn-wa { background: #25D366 !important; color: #fff !important; border: none; font-weight: 800; }
+.item-price .orig, .d-orig { color: var(--muted, #9AA1AB); font-weight: 600; font-size: .72em; margin-left: 4px; }
+.d-price .d-orig { color: rgba(255,255,255,.8); }
+.d-disc { font-size: 12px; background: rgba(255,255,255,.25); border-radius: 6px; padding: 1px 6px; vertical-align: 3px; margin-left: 4px; }
+.sold-tag { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); color: #fff; font-weight: 900; font-size: 15px; }
+.spec-group + .spec-group { margin-top: 12px; }
+.d-shop { margin-bottom: 8px; }
+#dSpecs .preset-chip { display: inline-block; width: auto; margin: 0 8px 8px 0; padding: 8px 16px; }
