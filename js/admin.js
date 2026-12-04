@@ -125,6 +125,8 @@
     loadStats();
     $('formView').classList.toggle('hidden', status !== 'form');
     $('settingsView').classList.toggle('hidden', status !== 'settings');
+    $('bannerView').classList.toggle('hidden', status !== 'banners');
+    if (status === 'banners') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadBanners(); }
     if (status === 'form') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return; }
     if (status === 'settings') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadSettings(); }
     const isItems = true;
@@ -420,15 +422,116 @@
     setTab('approved');
   });
 
+
+  // ---------------- 首页横幅 ----------------
+  let bEdit = null;   // 正在编辑的横幅
+  let bImage = '';
+  $('bCat').innerHTML = CAT_LIST.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
+  function showBImg() {
+    $('bImgBox').innerHTML = bImage ? `<img src="${esc(bImage)}" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-bottom:8px;" alt="" />` : '';
+    $('bPick').textContent = bImage ? '更换图片' : '选择图片';
+  }
+  function resetBForm() {
+    bEdit = null; bImage = ''; showBImg();
+    $('bLink').value = ''; $('bSort').value = 0;
+    $('bItemWrap').classList.add('hidden'); $('bCatWrap').classList.add('hidden');
+    $('bSave').textContent = '添加横幅'; $('bCancel').classList.add('hidden');
+  }
+  $('bLink').addEventListener('change', () => {
+    $('bItemWrap').classList.toggle('hidden', $('bLink').value !== 'item');
+    $('bCatWrap').classList.toggle('hidden', $('bLink').value !== 'cat');
+  });
+  $('bPick').addEventListener('click', () => $('bFile').click());
+  $('bFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    $('bPick').disabled = true; $('bPick').textContent = '上传中...';
+    try { bImage = await uploadPhoto(await compress(f)); } catch (err) { toast('上传失败（Worker 是否已更新？）'); }
+    $('bPick').disabled = false; showBImg();
+  });
+  $('bCancel').addEventListener('click', resetBForm);
+
+  async function loadBanners() {
+    const [bs, items] = await Promise.all([sb.rpc('admin_banners'), sb.rpc('admin_list', { p_status: 'approved', p_q: '' })]);
+    const list = (items.data && items.data.items) || [];
+    $('bItem').innerHTML = list.map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('') || '<option value="">（还没有上架商品）</option>';
+    const rows = bs.data || [];
+    $('bList').innerHTML = rows.length ? rows.map(b => `
+      <div class="adm-item">
+        <img src="${esc(b.image)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;" alt="" />
+        <div style="font-size:12.5px;color:var(--sub);margin:6px 0;">
+          排序 ${b.sort} · ${b.active ? '显示中' : '已隐藏'} ·
+          ${b.link_item ? '跳转商品：' + esc(b.item_title || '') : b.link_cat ? '跳转分类：' + esc((CAT_LIST.find(c => c[0] === b.link_cat) || [])[1] || b.link_cat) : '不跳转'}
+        </div>
+        <div class="adm-actions">
+          <button class="btn btn-outline btn-sm" data-bedit='${esc(JSON.stringify(b))}'>编辑</button>
+          <button class="btn btn-outline btn-sm" data-btoggle='${esc(JSON.stringify(b))}'>${b.active ? '隐藏' : '显示'}</button>
+          <button class="btn btn-danger btn-sm" data-bdel="${b.id}">删除</button>
+        </div>
+      </div>`).join('') : '<div class="center-note">还没有横幅</div>';
+  }
+
+  $('bList').addEventListener('click', async e => {
+    const ed = e.target.closest('[data-bedit]');
+    if (ed) {
+      const b = JSON.parse(ed.dataset.bedit);
+      bEdit = b; bImage = b.image; showBImg();
+      $('bLink').value = b.link_item ? 'item' : b.link_cat ? 'cat' : '';
+      $('bLink').dispatchEvent(new Event('change'));
+      if (b.link_item) $('bItem').value = b.link_item;
+      if (b.link_cat) $('bCat').value = b.link_cat;
+      $('bSort').value = b.sort;
+      $('bSave').textContent = '保存修改'; $('bCancel').classList.remove('hidden');
+      window.scrollTo(0, 0); return;
+    }
+    const tg = e.target.closest('[data-btoggle]');
+    if (tg) {
+      const b = JSON.parse(tg.dataset.btoggle);
+      const { error } = await sb.rpc('admin_save_banner', { p_id: b.id, p_image: b.image, p_item: b.link_item, p_cat: b.link_cat, p_sort: b.sort, p_active: !b.active });
+      if (error) return toast('操作失败');
+      return loadBanners();
+    }
+    const dl = e.target.closest('[data-bdel]');
+    if (dl) {
+      if (!(await askConfirm('删除这个横幅？'))) return;
+      const { data, error } = await sb.rpc('admin_delete_banner', { p_id: dl.dataset.bdel });
+      if (error) return toast('删除失败');
+      if (data && data.image) { try { await deletePhotos([data.image]); } catch (err) {} }
+      toast('已删除'); loadBanners();
+    }
+  });
+
+  $('bSave').addEventListener('click', async () => {
+    if (!bImage) return toast('请先选择图片');
+    const kind = $('bLink').value;
+    const args = {
+      p_id: bEdit ? bEdit.id : null, p_image: bImage,
+      p_item: kind === 'item' ? ($('bItem').value || null) : null,
+      p_cat: kind === 'cat' ? $('bCat').value : null,
+      p_sort: parseInt($('bSort').value, 10) || 0, p_active: bEdit ? bEdit.active : true
+    };
+    $('bSave').disabled = true;
+    const { data, error } = await sb.rpc('admin_save_banner', args);
+    $('bSave').disabled = false;
+    if (error || !data || data.error) return toast('保存失败');
+    if (data.removed) { try { await deletePhotos([data.removed]); } catch (err) {} }
+    toast(bEdit ? '已保存' : '已添加');
+    resetBForm(); loadBanners();
+  });
+
   // ---------------- 店铺设置 ----------------
   async function loadSettings() {
     const { data } = await sb.rpc('shop_info');
     if (!data) return;
     $('setName').value = data.name || '';
     $('setWa').value = data.whatsapp ? '+' + data.whatsapp : '';
+    $('setHours').value = data.hours || '';
+    $('setNotice').value = data.notice || '';
+    $('setFaq').value = data.faq || '';
+    $('setHot').value = data.hot || '';
   }
   $('saveSettingsBtn').addEventListener('click', async () => {
-    const { error } = await sb.rpc('admin_set_config', { p_name: $('setName').value, p_whatsapp: $('setWa').value });
+    const { error } = await sb.rpc('admin_set_config', { p_name: $('setName').value, p_whatsapp: $('setWa').value, p_hours: $('setHours').value, p_notice: $('setNotice').value, p_faq: $('setFaq').value, p_hot: $('setHot').value });
     toast(error ? '保存失败' : '已保存');
   });
 
