@@ -8,7 +8,7 @@
   const PHONE_OK = /^\+?[0-9][0-9 ()-]{8,18}[0-9]$/;
 
   const $ = id => document.getElementById(id);
- 
+
   const state = {
     lang: 'kk',
     cred: null,          // {id, secret}
@@ -22,6 +22,8 @@
     marketOffset: 0,
     marketDone: false,
     marketSeq: 0,
+    shop: { name: 'RE-LOOP', whatsapp: '' },
+    specSel: {},
     followIds: new Set(),
     followList: [],
     fans: 0,
@@ -442,24 +444,27 @@
     }
   }
 
+  function priceBlock(it) {
+    const o = it.orig_price && it.orig_price > it.price ? ` <s class="orig">${price(it.orig_price)}</s>` : '';
+    return price(it.price) + o;
+  }
   function cardHtml(it) {
     const img = safeImg(it.photos && it.photos[0]);
     const n = (it.photos || []).length;
+    const sold = it.stock === 0;
+    const low = it.stock != null && it.stock > 0 && it.stock <= 5;
     return `
         <div class="item-card" data-item="${esc(it.id)}">
           <div class="item-thumb">
             ${img ? `<img src="${esc(img)}" alt="" loading="lazy" />` : '<span class="thumb-placeholder">📦</span>'}
             ${n > 1 ? `<span class="photo-count-tag">${n} 📷</span>` : ''}
+            ${sold ? `<span class="sold-tag">${esc(t('soldOut'))}</span>` : ''}
           </div>
           <div class="item-body">
             <div class="item-title">${esc(it.title)}</div>
             <div>
-              <div class="item-price">${price(it.price)}${negTag(it) && it.negotiable === 1 ? ' <span class="neg-tag">' + esc(negTag(it)) + '</span>' : ''}</div>
-              <div class="item-meta">
-                <span class="item-loc">📍 ${esc(locText(it))}</span>
-                ${state.sentByItem[it.id] ? '<span>✉️</span>' : ''}
-              </div>
-              <div class="item-sub">${condTag(it) ? '<span>' + esc(condTag(it)) + '</span>' : ''}<span>${esc(timeAgo(it.approved_at))}</span></div>
+              <div class="item-price">${priceBlock(it)}</div>
+              ${low ? `<div class="item-sub"><span style="color:#D4380D;">${esc(t('stockLeft', { n: it.stock }))}</span></div>` : ''}
             </div>
           </div>
         </div>`;
@@ -544,38 +549,14 @@
     const cat = CATS.find(c => c[0] === it.category);
     const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
 
-    let extra = '';
-    let bar = '';
-    if (it.owner_id === me) {
-      extra = `<div class="d-card" style="text-align:center;color:var(--sub);font-size:13px;">${esc(t('ownItem'))}</div>`;
-      bar = `<button type="button" class="btn btn-primary bar-main" data-act="goMine">${esc(t('goMine'))}</button>`;
-    } else if (req && req.seller_phone) {
-      extra = `
-        <div class="d-card" style="background:var(--green-bg);border-color:#B7EB8F;">
-          <div style="font-size:12px;color:var(--green);font-weight:800;">${esc(t('sellerAgreed'))}</div>
-          <div style="font-size:22px;font-weight:900;color:#14532D;margin-top:6px;">📞 ${esc(req.seller_phone)}</div>
-        </div>`;
-      bar = `
-        <a href="${esc(telHref(req.seller_phone))}" class="btn btn-green bar-main" style="text-decoration:none;">${esc(t('callNow'))}</a>
-        <a href="${esc(waHref(req.seller_phone))}" target="_blank" rel="noopener" class="btn btn-outline bar-side" style="text-decoration:none;">WhatsApp</a>
-        <button type="button" class="btn btn-outline bar-side" data-copy="${esc(req.seller_phone)}">${esc(t('copy'))}</button>`;
-    } else if (req) {
-      extra = `
-        <div class="d-card" style="background:var(--orange-bg);border-color:#FFD591;">
-          <div style="font-size:13px;font-weight:800;color:var(--orange);">${esc(t('reqSentWait'))}</div>
-          <div style="font-size:12px;color:var(--sub);margin-top:4px;">${esc(t('yourMsg', { m: presets[req.preset] }))}</div>
-        </div>`;
-      bar = `<button type="button" class="btn bar-main bar-wait" disabled>${esc(t('reqSentWait'))}</button>`;
-    } else {
-      state.selectedPreset = 0;
-      extra = `
-        <div class="d-card">
-          <div style="font-size:14px;font-weight:800;margin-bottom:4px;">${esc(t('choosePreset'))}</div>
-          <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;">${esc(t('choosePresetSub'))}</div>
-          ${presets.map((m, i) => `<button type="button" class="preset-chip ${i === 0 ? 'selected' : ''}" data-preset="${i}">${esc(m)}</button>`).join('')}
-        </div>`;
-      bar = `<button type="button" class="btn btn-primary bar-main" data-act="sendReq" data-id="${esc(it.id)}">${esc(t('requestBtn'))}</button>`;
-    }
+    const sold = it.stock === 0;
+    const specs = (Array.isArray(it.specs) ? it.specs : []).filter(s => s && s.n && Array.isArray(s.v) && s.v.length);
+    state.specSel = {};
+    const stockTxt = it.stock == null ? '' : (sold ? t('soldOut') : (it.stock <= 10 ? t('stockLeft', { n: it.stock }) : t('inStock', { n: it.stock })));
+    const disc = it.orig_price && it.orig_price > it.price ? Math.round((1 - it.price / it.orig_price) * 100) : 0;
+    const bar = sold
+      ? `<button type="button" class="btn bar-main bar-wait" disabled>${esc(t('soldOut'))}</button>`
+      : `<button type="button" class="btn btn-wa bar-main" data-act="wa" data-id="${esc(it.id)}">${esc(t('waBuy'))}</button>`;
 
     const gallery = photos.length
       ? `<div class="d-gallery" id="dGallery">${photos.map(src => `<img src="${esc(src)}" alt="" />`).join('')}</div>
@@ -584,30 +565,25 @@
 
     $('itemModalBody').innerHTML = `
       <div class="d-hero">${gallery}</div>
-      <div class="d-price"><span class="d-price-n">${price(it.price)}</span><span class="d-price-r">📍 ${esc(cityName(it.city, it.city_custom))}</span></div>
+      <div class="d-price"><span class="d-price-n">${price(it.price)}${it.orig_price && it.orig_price > it.price ? ` <s class="d-orig">${price(it.orig_price)}</s>` : ''}${disc >= 5 ? ` <span class="d-disc">-${disc}%</span>` : ''}</span><span class="d-price-r">${esc(stockTxt)}</span></div>
       <div class="d-card d-main">
         <div class="d-title">${esc(it.title)}</div>
-        <div class="d-chips">
-          ${cat ? `<span>${cat[1]} ${esc(cat[ci])}</span>` : ''}
-          ${condTag(it) ? `<span>✨ ${esc(condTag(it))}</span>` : ''}
-          ${negTag(it) ? `<span>💰 ${esc(negTag(it))}</span>` : ''}
-          ${it.spot ? `<span>📍 ${esc(it.spot)}</span>` : ''}
-        </div>
-        <div class="d-stats" id="dStats">${esc(timeAgo(it.approved_at))}${it.views != null ? ' · 👁 ' + esc(t('stViews', { n: it.views })) : ''}</div>
+        <div class="d-chips">${cat ? `<span>${cat[1]} ${esc(cat[ci])}</span>` : ''}</div>
+        <div class="d-stats" id="dStats">${it.views != null ? '👁 ' + esc(t('stViews', { n: it.views })) : ''}</div>
       </div>
-      <div class="d-card d-seller">
-        <div style="flex:1;min-width:0;cursor:pointer;" data-act="seller" data-id="${esc(it.owner_id)}">
-          <div style="font-weight:800;font-size:14px;">👤 ${esc(t('seller'))} ${esc(it.owner_id)} <span style="color:var(--muted);font-weight:600;">›</span></div>
-          <div class="d-stats" id="dSeller"></div>
-        </div>
-        ${it.owner_id !== me ? `<div class="d-side">${followBtnHtml(it.owner_id)}<button type="button" class="d-report" data-act="report" data-id="${esc(it.id)}">⚑ ${esc(t('reportBtn'))}</button></div>` : ''}
-      </div>
+      ${specs.length ? `<div class="d-card" id="dSpecs">${specs.map((s, gi) => `
+        <div class="spec-group">
+          <div class="d-h">${esc(s.n)}</div>
+          <div>${s.v.map((v, vi) => `<button type="button" class="preset-chip" data-spec="${gi}" data-val="${vi}">${esc(v)}</button>`).join('')}</div>
+        </div>`).join('')}</div>` : ''}
       <div class="d-card">
         <div class="d-h">${esc(t('descTitle'))}</div>
         <p class="d-desc">${esc(it.descr || t('noDesc'))}</p>
       </div>
-      ${extra}
-      <div class="d-safe">${esc(t('safeTip'))}</div>
+      <div class="d-card d-shop">
+        <div style="font-weight:800;font-size:14px;">🏬 ${esc(state.shop.name)}</div>
+        <div class="d-stats" style="margin-top:4px;">${esc(t('shopTip'))}</div>
+      </div>
       <div id="dSimilar"></div>`;
     $('detailBar').innerHTML = bar;
 
@@ -649,10 +625,8 @@
     try {
       const d = await rpc('item_detail', { p_item: it.id, p_count: count });
       if (d && !d.error && state.detailOpen === it.id) {
-        const parts = [timeAgo(d.approved_at), '👁 ' + t('stViews', { n: d.views }), '⭐ ' + t('stFavs', { n: d.fav_count }), '💬 ' + t('stAsks', { n: d.req_count })];
-        if ($('dStats')) $('dStats').textContent = parts.filter(Boolean).join(' · ');
-        const days = Math.max(1, Math.floor((Date.now() - new Date(d.seller_since).getTime()) / 86400000));
-        if ($('dSeller')) $('dSeller').innerHTML = esc(t('sSince', { n: days }) + ' · ' + t('sItems', { n: d.seller_items }) + ' · ') + '<span class="f-count" data-f="' + esc(it.owner_id) + '">' + esc(t('followersN', { n: d.seller_followers })) + '</span>';
+        const parts = ['👁 ' + t('stViews', { n: d.views }), '⭐ ' + t('stFavs', { n: d.fav_count })];
+        if ($('dStats')) $('dStats').textContent = parts.join(' · ');
       }
     } catch (e) {}
     try {
@@ -661,6 +635,40 @@
       sim.forEach(x => { state.extra[x.id] = x; });
       if (sim.length && state.detailOpen === it.id && $('dSimilar')) {
         $('dSimilar').innerHTML = `<div class="d-h" style="margin:14px 14px 6px;">${esc(t('similarTitle'))}</div><div class="grid" style="padding:0 10px 14px;">${sim.map(cardHtml).join('')}</div>`;
+      }
+    } catch (e) {}
+  }
+
+  function buyViaWhatsApp(id) {
+    const it = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id) || state.extra[id];
+    if (!it) return;
+    if (!state.shop.whatsapp) return toast(t('waMissing'));
+    const specs = (Array.isArray(it.specs) ? it.specs : []).filter(s => s && s.n && Array.isArray(s.v) && s.v.length);
+    const lines = [];
+    for (let gi = 0; gi < specs.length; gi++) {
+      const vi = state.specSel[gi];
+      if (vi == null) return toast(t('pickSpec', { n: specs[gi].n }));
+      lines.push(specs[gi].n + ': ' + specs[gi].v[vi]);
+    }
+    const link = location.origin + location.pathname + '?item=' + it.id;
+    const msg = [t('waHello'), it.title, ...lines, price(it.price), link].join('\n');
+    const url = 'https://wa.me/' + state.shop.whatsapp + '?text=' + encodeURIComponent(msg);
+    const w = window.open(url, '_blank');
+    if (!w) location.href = url;
+  }
+  function waChatUrl() {
+    return state.shop.whatsapp ? 'https://wa.me/' + state.shop.whatsapp + '?text=' + encodeURIComponent(t('waHello')) : '';
+  }
+  async function loadShop() {
+    try {
+      const s = await rpc('shop_info');
+      if (s && !s.error) {
+        state.shop = { name: s.name || 'RE-LOOP', whatsapp: s.whatsapp || '' };
+        const bt = document.querySelector('.brand-txt');
+        if (bt && bt.firstChild) bt.firstChild.textContent = state.shop.name;
+        document.title = state.shop.name;
+        const a = $('waChatBtn');
+        if (a) { a.href = waChatUrl() || '#'; a.classList.toggle('hidden', !state.shop.whatsapp); }
       }
     } catch (e) {}
   }
@@ -1157,6 +1165,15 @@
       if (r) openSeller(r.dataset.seller);
     });
     $('itemModal').addEventListener('click', e => {
+      const sp = e.target.closest('[data-spec]');
+      if (sp) {
+        const gi = sp.dataset.spec;
+        state.specSel[gi] = Number(sp.dataset.val);
+        document.querySelectorAll('#dSpecs [data-spec="' + gi + '"]').forEach(c => c.classList.toggle('selected', c === sp));
+        return;
+      }
+      const wa = e.target.closest('[data-act="wa"]');
+      if (wa) return buyViaWhatsApp(wa.dataset.id);
       const chip = e.target.closest('[data-preset]');
       if (chip) {
         document.querySelectorAll('#itemModalBody .preset-chip').forEach(c => c.classList.remove('selected'));
@@ -1233,9 +1250,9 @@
     $('bootView').classList.add('hidden');
     $('view-market').classList.remove('hidden');
     await loadMarket(true);
+    await loadShop();
     refreshMineData();
     refreshFavs();
-    refreshFollows();
     openFromLink();
   }
 
