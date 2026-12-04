@@ -11,9 +11,12 @@
     return;
   }
   const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-  let status = 'pending';
+  let status = 'approved';
+  let itemMap = {};
+  let editing = null;   // 正在编辑的商品 id；null=新建
+  let formPhotos = [];  // 表单里的图片 URL
 
-  const STATUS_TXT = { pending: '待审核', approved: '已上架', rejected: '已拒绝', deleted: '用户已删除', all: '全部' };
+  const STATUS_TXT = { pending: '待审核', approved: '上架中', rejected: '已下架', deleted: '已删除', all: '全部' };
 
   async function worker(path, body) {
     const { data } = await sb.auth.getSession();
@@ -77,52 +80,54 @@
     const { data } = await sb.rpc('admin_stats');
     if (!data) return;
     const cells = [
-      ['用户总数', data.users_total], ['今日新用户', data.users_today], ['今日新帖', data.items_today],
-      ['已上架', data.items_live], ['待审核', data.items_pending], ['总浏览', data.views_total],
-      ['今日留号请求', data.req_today], ['今日已回复', data.reply_today], ['待处理举报', data.reports_open]
+      ['用户', data.users_total], ['今日新用户', data.users_today], ['上架商品', data.items_live],
+      ['总浏览', data.views_total], ['今日新商品', data.items_today], ['收藏总数', data.favs_total || 0]
     ];
     $('stats').innerHTML = cells.map(c => `<div class="stat"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
     $('c_reports').textContent = data.reports_open || 0;
     $('c_banned').textContent = data.banned || 0;
   }
 
+  const CAT_TXT = { electronics: '数码', fashion: '服饰', sports: '运动', home: '家居', books: '图书', kids: '母婴', auto: '汽车', other: '其他' };
+  function specsText(sp) { return (Array.isArray(sp) ? sp : []).map(g => g.n + ': ' + (g.v || []).join(', ')).join('\n'); }
   function itemHtml(it) {
     return `
       <div class="adm-item">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
-          <label style="font-size:14px;font-weight:800;display:flex;align-items:flex-start;">
-            <input type="checkbox" class="adm-chk" data-sel="${it.id}" />${esc(it.title)}
-          </label>
-          <span class="badge ${it.status === 'approved' ? 'badge-green' : it.status === 'pending' ? 'badge-orange' : 'badge-blue'}">${STATUS_TXT[it.status]}</span>
+        <div style="display:flex;gap:10px;">
+          ${it.photos && it.photos[0] ? `<img src="${esc(it.photos[0])}" data-zoom="${esc(it.photos[0])}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex-shrink:0;" alt="" />` : ''}
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:14px;font-weight:800;">${esc(it.title)}</div>
+            <div style="font-size:13px;color:var(--primary);font-weight:800;margin-top:3px;">
+              ${Number(it.price).toLocaleString('ru-RU')} ₸
+              ${it.orig_price ? `<s style="color:var(--sub);font-weight:600;">${Number(it.orig_price).toLocaleString('ru-RU')}</s>` : ''}
+              <span class="badge ${it.status === 'approved' ? 'badge-green' : 'badge-orange'}" style="margin-left:4px;">${STATUS_TXT[it.status]}</span>
+              ${it.pinned ? '<span class="tag tag-blue">置顶</span>' : ''}
+            </div>
+            <div style="font-size:12px;color:var(--sub);margin-top:3px;">
+              ${CAT_TXT[it.category] || ''} · 库存 ${it.stock == null ? '不显示' : it.stock} · 👁 ${it.views || 0} · ⭐ ${it.fav_count || 0}
+              ${Array.isArray(it.specs) && it.specs.length ? ' · 规格 ' + it.specs.length + ' 组' : ''}
+            </div>
+          </div>
         </div>
-        <div style="font-size:13px;color:var(--primary);font-weight:800;margin-top:4px;">${Number(it.price).toLocaleString('ru-RU')} ₸
-          ${it.pinned ? '<span class="tag tag-blue">置顶</span>' : ''}
-          ${it.flagged ? '<span class="tag tag-red">疑似违规</span>' : ''}
-          ${it.report_count > 0 ? `<span class="tag tag-red">被举报 ${it.report_count}</span>` : ''}
-          ${it.owner_banned ? '<span class="tag tag-red">卖家已封禁</span>' : ''}
-        </div>
-        <div style="font-size:12px;color:var(--sub);margin-top:2px;">
-          📍 ${esc(city(it.city, it.city_custom))}${it.spot ? ' · ' + esc(it.spot) : ''} · ${esc(it.owner_id)} ·
-          ${fmt(it.created_at)} · 请求 ${it.req_count} · 👁 ${it.views || 0} · 粉丝 ${it.owner_followers || 0}
-        </div>
-        ${it.admin_note ? `<div style="font-size:12px;color:var(--orange);margin-top:4px;">备注：${esc(it.admin_note)}</div>` : ''}
-        ${it.photos && it.photos.length ? `<div class="adm-photos">${it.photos.map(p => `<img src="${esc(p)}" data-zoom="${esc(p)}" loading="lazy" alt="" />`).join('')}</div>` : ''}
-        ${it.descr ? `<p style="font-size:13px;background:var(--bg);padding:8px 10px;border-radius:8px;margin:6px 0;white-space:pre-wrap;">${esc(it.descr)}</p>` : ''}
-        <div class="adm-actions">
-          ${it.status !== 'approved' ? `<button class="btn btn-primary btn-sm" style="width:auto;" data-set="approved" data-id="${it.id}">通过</button>` : ''}
-          ${it.status !== 'rejected' && it.status !== 'deleted' ? `<button class="btn btn-outline btn-sm" data-set="rejected" data-id="${it.id}">拒绝(隐形)</button>` : ''}
-          ${it.status !== 'pending' && it.status !== 'deleted' ? `<button class="btn btn-outline btn-sm" data-set="pending" data-id="${it.id}">退回待审</button>` : ''}
-          ${it.status === 'approved' ? `<button class="btn btn-outline btn-sm" data-pin="${it.pinned ? 0 : 1}" data-id="${it.id}">${it.pinned ? '取消置顶' : '置顶'}</button>` : ''}
-          ${it.owner_banned ? '' : `<button class="btn btn-outline btn-sm" data-ban="${esc(it.owner_id)}">封禁卖家</button>`}
-          ${it.report_count > 0 ? `<button class="btn btn-outline btn-sm" data-resolve="${it.id}">忽略举报</button>` : ''}
-          <button class="btn btn-danger btn-sm" data-del="${it.id}">彻底删除</button>
+        <div class="adm-actions" style="margin-top:8px;">
+          <button class="btn btn-primary btn-sm" style="width:auto;" data-edit="${it.id}">编辑</button>
+          <button class="btn btn-outline btn-sm" data-stock="${it.id}">改库存</button>
+          ${it.status === 'approved'
+            ? `<button class="btn btn-outline btn-sm" data-set="rejected" data-id="${it.id}">下架</button>
+               <button class="btn btn-outline btn-sm" data-pin="${it.pinned ? 0 : 1}" data-id="${it.id}">${it.pinned ? '取消置顶' : '置顶'}</button>`
+            : `<button class="btn btn-outline btn-sm" data-set="approved" data-id="${it.id}">上架</button>`}
+          <button class="btn btn-danger btn-sm" data-del="${it.id}">删除</button>
         </div>
       </div>`;
   }
 
   async function load() {
     loadStats();
-    const isItems = !['reports', 'banned', 'requests'].includes(status);
+    $('formView').classList.toggle('hidden', status !== 'form');
+    $('settingsView').classList.toggle('hidden', status !== 'settings');
+    if (status === 'form') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return; }
+    if (status === 'settings') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadSettings(); }
+    const isItems = true;
     $('itemTools').classList.toggle('hidden', !isItems);
     $('selAll').checked = false;
     $('list').innerHTML = '<div class="center-note"><div class="spinner"></div>加载中...</div>';
@@ -176,7 +181,8 @@
     const { data, error } = await sb.rpc('admin_list', { p_status: status, p_q: $('searchQ').value.trim() });
     if (error) { $('list').innerHTML = '<div class="center-note">加载失败</div>'; return; }
     ['pending', 'approved', 'rejected', 'deleted'].forEach(s => { $('c_' + s).textContent = (data.counts && data.counts[s]) || 0; });
-    $('list').innerHTML = data.items.length ? data.items.map(itemHtml).join('') : '<div class="center-note">没有内容</div>';
+    itemMap = {}; data.items.forEach(x => { itemMap[x.id] = x; });
+    $('list').innerHTML = data.items.length ? data.items.map(itemHtml).join('') : '<div class="center-note">没有商品</div>';
   }
 
   function selected() { return Array.from(document.querySelectorAll('[data-sel]:checked')).map(x => x.dataset.sel); }
@@ -193,15 +199,24 @@
     const s = e.target.closest('[data-set]');
     if (s) {
       let note;
-      if (s.dataset.set === 'rejected') {
-        note = await askInput('拒绝备注（只有你自己能看到，可留空）', '例如：留了微信号 / 图片不清');
-        if (note === null) return;
-      }
       s.disabled = true;
       const { error } = await setStatus(s.dataset.id, s.dataset.set, note);
       if (error) { s.disabled = false; return toast('操作失败'); }
       if (s.dataset.thenResolve) await sb.rpc('admin_resolve_reports', { p_item: s.dataset.id });
       toast('已设为：' + STATUS_TXT[s.dataset.set]);
+      return load();
+    }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { const it = itemMap[ed.dataset.edit]; if (it) openForm(it); return; }
+    const sk = e.target.closest('[data-stock]');
+    if (sk) {
+      const v = await askInput('库存数量（留空 = 不显示库存）', '例如 20', '保存');
+      if (v === null) return;
+      const n = v === '' ? null : parseInt(v, 10);
+      if (n !== null && !(n >= 0)) return toast('请输入数字');
+      const { error } = await sb.rpc('admin_set_stock', { p_item: sk.dataset.stock, p_stock: n });
+      if (error) return toast('操作失败');
+      toast('已更新库存');
       return load();
     }
     const pn = e.target.closest('[data-pin]');
@@ -297,15 +312,137 @@
     btn.disabled = false; btn.textContent = '清理孤立图片';
   });
 
+
+  // ---------------- 发布 / 编辑商品 ----------------
+  const CAT_LIST = [['electronics', '📱 数码'], ['fashion', '👗 服饰'], ['sports', '⚽ 运动'], ['home', '🏠 家居'], ['books', '📚 图书'], ['kids', '🧸 母婴'], ['auto', '🚗 汽车'], ['other', '📦 其他']];
+  $('fCat').innerHTML = CAT_LIST.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
+
+  function renderFormPhotos() {
+    $('fPhotos').innerHTML = formPhotos.map((u, i) => `
+      <div style="position:relative;flex-shrink:0;">
+        <img src="${esc(u)}" alt="" />
+        <button type="button" data-rm="${i}" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:none;background:#333;color:#fff;font-size:12px;">✕</button>
+        ${i === 0 ? '<span style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">封面</span>' : ''}
+      </div>`).join('');
+    $('fAddPhoto').classList.toggle('hidden', formPhotos.length >= 8);
+  }
+
+  function openForm(it) {
+    editing = it ? it.id : null;
+    formPhotos = it ? (it.photos || []).slice() : [];
+    $('formTitle').textContent = it ? '编辑商品' : '发布商品';
+    $('fSave').textContent = it ? '保存修改' : '发布';
+    $('fTitle').value = it ? it.title : '';
+    $('fCat').value = it ? it.category : 'other';
+    $('fPrice').value = it ? it.price : '';
+    $('fOrig').value = it && it.orig_price ? it.orig_price : '';
+    $('fStock').value = it && it.stock != null ? it.stock : '';
+    $('fSpecs').value = it ? specsText(it.specs) : '';
+    $('fDesc').value = it ? (it.descr || '') : '';
+    renderFormPhotos();
+    setTab('form');
+    window.scrollTo(0, 0);
+  }
+
+  function parseSpecs(txt) {
+    const out = [];
+    txt.split('\n').forEach(line => {
+      const m = line.match(/^\s*([^:：]+)[:：](.+)$/);
+      if (!m) return;
+      const v = m[2].split(/[,，、]/).map(x => x.trim()).filter(Boolean).slice(0, 20);
+      if (m[1].trim() && v.length) out.push({ n: m[1].trim().slice(0, 20), v: v.map(x => x.slice(0, 30)) });
+    });
+    return out.slice(0, 5);
+  }
+
+  async function compress(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const toBlob = (type, q) => new Promise(r => c.toBlob(r, type, q));
+    let b = await toBlob('image/webp', 0.82);
+    if (!b || b.type !== 'image/webp') b = await toBlob('image/jpeg', 0.85);
+    return b;
+  }
+  async function uploadPhoto(blob) {
+    const { data } = await sb.auth.getSession();
+    const jwt = data.session && data.session.access_token;
+    const r = await fetch(C.WORKER_URL + '/admin/upload', {
+      method: 'POST', headers: { 'Content-Type': blob.type, Authorization: 'Bearer ' + jwt }, body: blob
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) throw new Error(d.error || 'upload');
+    return d.url;
+  }
+
+  $('fAddPhoto').addEventListener('click', () => $('fFile').click());
+  $('fFile').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []).slice(0, 8 - formPhotos.length);
+    e.target.value = '';
+    if (!files.length) return;
+    $('fAddPhoto').disabled = true; $('fAddPhoto').textContent = '上传中...';
+    let fail = 0;
+    for (const f of files) {
+      try { formPhotos.push(await uploadPhoto(await compress(f))); renderFormPhotos(); } catch (err) { fail++; }
+    }
+    $('fAddPhoto').disabled = false; $('fAddPhoto').textContent = '＋ 添加图片';
+    if (fail) toast(fail + ' 张上传失败（Worker 是否已更新？）');
+  });
+  $('fPhotos').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { formPhotos.splice(Number(rm.dataset.rm), 1); renderFormPhotos(); }
+  });
+  $('fCancel').addEventListener('click', () => setTab('approved'));
+
+  $('fSave').addEventListener('click', async () => {
+    const price = parseInt($('fPrice').value, 10);
+    const orig = $('fOrig').value.trim() === '' ? null : parseInt($('fOrig').value, 10);
+    const stock = $('fStock').value.trim() === '' ? null : parseInt($('fStock').value, 10);
+    if ($('fTitle').value.trim().length < 2) return toast('请填写商品名称');
+    if (!(price > 0)) return toast('请填写现价');
+    if (orig != null && !(orig > 0)) return toast('原价不对');
+    if (stock != null && !(stock >= 0)) return toast('库存不对');
+    const specs = parseSpecs($('fSpecs').value);
+    const args = {
+      p_title: $('fTitle').value.trim(), p_price: price, p_orig: orig, p_stock: stock,
+      p_specs: specs.length ? specs : null, p_category: $('fCat').value, p_descr: $('fDesc').value.trim(), p_photos: formPhotos
+    };
+    const btn = $('fSave'); btn.disabled = true;
+    const { data, error } = editing
+      ? await sb.rpc('admin_update_item', Object.assign({ p_item: editing }, args))
+      : await sb.rpc('admin_create_item', args);
+    btn.disabled = false;
+    if (error || !data || data.error) return toast('保存失败，请检查填写内容');
+    if (data.removed && data.removed.length) { try { await deletePhotos(data.removed); } catch (e) {} }
+    toast(editing ? '已保存' : '已发布');
+    setTab('approved');
+  });
+
+  // ---------------- 店铺设置 ----------------
+  async function loadSettings() {
+    const { data } = await sb.rpc('shop_info');
+    if (!data) return;
+    $('setName').value = data.name || '';
+    $('setWa').value = data.whatsapp ? '+' + data.whatsapp : '';
+  }
+  $('saveSettingsBtn').addEventListener('click', async () => {
+    const { error } = await sb.rpc('admin_set_config', { p_name: $('setName').value, p_whatsapp: $('setWa').value });
+    toast(error ? '保存失败' : '已保存');
+  });
+
   $('zoom').addEventListener('click', () => $('zoom').classList.remove('show'));
 
+  function setTab(s) {
+    status = s;
+    document.querySelectorAll('#tabs [data-s]').forEach(x => x.classList.toggle('on', x.dataset.s === s));
+    load();
+  }
   $('tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-s]');
-    if (b) {
-      status = b.dataset.s;
-      document.querySelectorAll('#tabs [data-s]').forEach(x => x.classList.toggle('on', x === b));
-      load();
-    }
+    if (!b) return;
+    if (b.dataset.s === 'form') openForm(null); else setTab(b.dataset.s);
   });
   $('refreshBtn').addEventListener('click', load);
 
@@ -332,8 +469,7 @@
 
   $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); showLogin(); });
 
-  setInterval(() => { if (!document.hidden && status === 'pending' && !$('adminView').classList.contains('hidden')) load(); }, 60000);
+  setInterval(() => { if (!document.hidden && status === 'approved' && !$('adminView').classList.contains('hidden')) load(); }, 60000);
 
   sb.auth.getSession().then(({ data }) => { if (data.session) showAdmin(); });
 })();
- 
