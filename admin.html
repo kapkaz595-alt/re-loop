@@ -14,7 +14,7 @@
   </script>
   <meta name="robots" content="noindex, nofollow" />
   <title>RE-LOOP 后台审核</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203h" />
+  <link rel="stylesheet" href="css/style.css?v=20261205b" />
   <style>
     .app-wrapper { padding-bottom: 24px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
@@ -62,6 +62,7 @@
         <button class="btn btn-outline btn-sm" data-s="rejected">已下架 <span id="c_rejected"></span></button>
         <button class="btn btn-outline btn-sm" data-s="all">全部</button>
         <button class="btn btn-primary btn-sm" style="width:auto;" data-s="form">＋ 发布商品</button>
+        <button class="btn btn-outline btn-sm" data-s="banners">🖼 横幅</button>
         <button class="btn btn-outline btn-sm" data-s="settings">⚙ 设置</button>
         <button class="btn btn-outline btn-sm" id="refreshBtn">↻</button>
       </div>
@@ -87,7 +88,34 @@
         <div class="panel-title">店铺设置</div>
         <div class="form-group"><label>店名</label><input id="setName" class="form-control" maxlength="40" /></div>
         <div class="form-group"><label>WhatsApp Business 号码（带国家区号）</label><input id="setWa" class="form-control" inputmode="tel" placeholder="+7 701 000 00 00" /></div>
+        <div class="form-group"><label>营业时间（选填，显示在「信息」页）</label><input id="setHours" class="form-control" maxlength="200" placeholder="每天 10:00–20:00" /></div>
+        <div class="form-group"><label>店铺公告（选填，显示在「信息」页顶部）</label><textarea id="setNotice" rows="3" class="form-control" maxlength="500"></textarea></div>
+        <div class="form-group"><label>常见问题（选填；每个问题之间空一行，第一行是问题，后面是回答）</label><textarea id="setFaq" rows="8" class="form-control" maxlength="4000" placeholder="怎么下单？&#10;点商品下面的 WhatsApp 按钮联系我们。&#10;&#10;多久发货？&#10;付款后 1-3 天。"></textarea></div>
+        <div class="form-group"><label>首页热搜词（选填，用逗号隔开，最多 8 个）</label><input id="setHot" class="form-control" maxlength="200" placeholder="外套, 耳机, 运动鞋" /></div>
         <button class="btn btn-primary" id="saveSettingsBtn">保存</button>
+      </div>
+
+      <div id="bannerView" class="hidden">
+        <div class="panel">
+          <div class="panel-title">首页横幅</div>
+          <p style="font-size:12px;color:var(--sub);line-height:1.5;margin-bottom:10px;">建议图片比例 2:1（例如 1200×600）。可以设置点击后跳到某件商品或某个分类。数字小的排前面。</p>
+          <div class="form-group"><label>图片</label>
+            <div id="bImgBox"></div>
+            <button type="button" class="btn btn-outline btn-sm" id="bPick">选择图片</button>
+            <input type="file" id="bFile" accept="image/*" class="hidden" />
+          </div>
+          <div class="form-group"><label>点击后跳转</label>
+            <select id="bLink" class="form-control"><option value="">不跳转</option><option value="item">某件商品</option><option value="cat">某个分类</option></select>
+          </div>
+          <div class="form-group hidden" id="bItemWrap"><select id="bItem" class="form-control"></select></div>
+          <div class="form-group hidden" id="bCatWrap"><select id="bCat" class="form-control"></select></div>
+          <div class="form-group"><label>排序（数字小的在前）</label><input id="bSort" type="number" class="form-control" value="0" /></div>
+          <div class="adm-actions">
+            <button class="btn btn-primary" style="width:auto;" id="bSave">添加横幅</button>
+            <button class="btn btn-outline hidden" id="bCancel">取消编辑</button>
+          </div>
+        </div>
+        <div id="bList"></div>
       </div>
 
       <div id="formView" class="panel hidden">
@@ -124,9 +152,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>window.supabase || document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
-  <script src="js/dialog.js?v=20261203h"></script>
-  <script src="js/config.js?v=20261203h"></script>
-  <script src="js/i18n.js?v=20261203h"></script>
-  <script src="js/admin.js?v=20261203h"></script>
+  <script src="js/dialog.js?v=20261205b"></script>
+  <script src="js/config.js?v=20261205b"></script>
+  <script src="js/i18n.js?v=20261205b"></script>
+  <script src="js/admin.js?v=20261205b"></script>
 </body>
 </html>
