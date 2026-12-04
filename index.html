@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>RE-LOOP</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203h" />
+  <link rel="stylesheet" href="css/style.css?v=20261205b" />
   <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.seller-page{z-index:110}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
@@ -52,23 +52,21 @@
       </div>
       <div class="hot-row" id="hotRow"></div>
 
-      <div class="banner" id="banner">
-        <div>
-          <div class="banner-t" data-i18n="bannerTitle"></div>
-          <div class="banner-s" data-i18n="bannerSub"></div>
-        </div>
-        <div class="banner-art">♻️<span>📦</span><span>🚲</span></div>
+      <div id="bannerBox" class="banner-box hidden">
+        <div id="bannerTrack" class="banner-track"></div>
+        <div id="bannerDots" class="banner-dots"></div>
       </div>
 
       <div class="cat-grid" id="catGrid"></div>
 
-      <div class="privacy-tip" data-i18n-html="privacyTip"></div>
+      <div id="homeSections"></div>
+
+      <div class="sec-title" id="allTitle" data-i18n="secAll"></div>
 
       <div class="sort-row">
         <div class="sort-tabs" id="sortTabs">
           <button type="button" data-sort="new" class="on" data-i18n="sortNew"></button>
           <button type="button" data-sort="cheap" data-i18n="sortCheap"></button>
-          <button type="button" data-sort="budget" data-i18n="sortBudget"></button>
         </div>
       </div>
       <div id="marketGrid" class="grid"></div>
@@ -137,10 +135,19 @@
 
     <!-- 消息 -->
     <main id="view-msgs" class="container hidden">
+      <div class="panel hidden" id="noticePanel">
+        <div class="panel-title"><span data-i18n="noticeTitle"></span></div>
+        <p id="noticeTxt" style="font-size:13.5px;line-height:1.65;white-space:pre-wrap;"></p>
+      </div>
       <div class="panel" style="text-align:center;">
         <div class="panel-title"><span data-i18n="shopContact"></span></div>
-        <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin:4px 0 14px;" data-i18n="shopTip"></p>
+        <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin:4px 0 6px;" data-i18n="shopTip"></p>
+        <p id="hoursTxt" class="hidden" style="font-size:13px;color:var(--sub);margin:0 0 12px;"></p>
         <a id="waChatBtn" class="btn btn-wa" style="text-decoration:none;display:flex;" target="_blank" rel="noopener" data-i18n="waChat"></a>
+      </div>
+      <div class="panel hidden" id="faqPanel">
+        <div class="panel-title"><span data-i18n="faqTitle"></span></div>
+        <div id="faqList"></div>
       </div>
       <div class="hidden">
         <div id="incomingList"></div><div id="mySentRequestsList"></div>
@@ -279,9 +286,9 @@
     </div>
   </div>
 
-  <script src="js/dialog.js?v=20261203h"></script>
-  <script src="js/config.js?v=20261203h"></script>
-  <script src="js/i18n.js?v=20261203h"></script>
-  <script src="js/app.js?v=20261203h"></script>
+  <script src="js/dialog.js?v=20261205b"></script>
+  <script src="js/config.js?v=20261205b"></script>
+  <script src="js/i18n.js?v=20261205b"></script>
+  <script src="js/app.js?v=20261205b"></script>
 </body>
 </html>
