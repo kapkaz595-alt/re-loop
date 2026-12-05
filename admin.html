@@ -14,7 +14,7 @@
   </script>
   <meta name="robots" content="noindex, nofollow" />
   <title>RE-LOOP 后台审核</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205b" />
+  <link rel="stylesheet" href="css/style.css?v=20261205c" />
   <style>
     .app-wrapper { padding-bottom: 24px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
@@ -32,6 +32,13 @@
     .tag-red { background: #FFF1F0; color: #CF1322; }
     .tag-blue { background: #E6F4FF; color: #0958D9; }
     .adm-chk { margin-right: 6px; transform: scale(1.2); }
+    .var-table { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .var-row { display: grid; grid-template-columns: 1fr 72px 72px; gap: 6px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--border); font-size: 13px; }
+    .var-row:first-child { border-top: none; }
+    .var-row.head { background: var(--bg); font-size: 11.5px; color: var(--sub); font-weight: 800; }
+    .var-row input { width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; }
+    .low-row { font-size: 12.5px; padding: 3px 0; }
+    .o-st { font-size: 11px; font-weight: 800; border-radius: 5px; padding: 1px 6px; background: #F0F0F0; }
     .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 200; }
     .zoom.show { display: flex; }
     .zoom img { max-width: 96%; max-height: 92vh; }
@@ -62,6 +69,7 @@
         <button class="btn btn-outline btn-sm" data-s="rejected">已下架 <span id="c_rejected"></span></button>
         <button class="btn btn-outline btn-sm" data-s="all">全部</button>
         <button class="btn btn-primary btn-sm" style="width:auto;" data-s="form">＋ 发布商品</button>
+        <button class="btn btn-outline btn-sm" data-s="orders">📋 订单 <span id="c_orders"></span></button>
         <button class="btn btn-outline btn-sm" data-s="banners">🖼 横幅</button>
         <button class="btn btn-outline btn-sm" data-s="settings">⚙ 设置</button>
         <button class="btn btn-outline btn-sm" id="refreshBtn">↻</button>
@@ -118,6 +126,36 @@
         <div id="bList"></div>
       </div>
 
+      <div id="lowStock" class="panel hidden"></div>
+
+      <div id="ordersView" class="hidden">
+        <div class="panel">
+          <div class="panel-title">新建订单</div>
+          <p style="font-size:12px;color:var(--sub);line-height:1.5;margin-bottom:10px;">客人在 WhatsApp 确认后，在这里记一笔。保存后库存会自动减少；退款/取消会自动加回库存。</p>
+          <div class="form-group"><label>商品</label><select id="oItem" class="form-control"></select></div>
+          <div class="two-col form-group">
+            <div><label>颜色</label><select id="oColor" class="form-control"></select></div>
+            <div><label>尺码</label><select id="oSize" class="form-control"></select></div>
+          </div>
+          <div class="two-col form-group">
+            <div><label>数量</label><input id="oQty" type="number" inputmode="numeric" class="form-control" value="1" /></div>
+            <div><label>成交单价 ₸</label><input id="oPrice" type="number" inputmode="numeric" class="form-control" /></div>
+          </div>
+          <div class="two-col form-group">
+            <div><label>客人姓名</label><input id="oName" class="form-control" maxlength="100" /></div>
+            <div><label>电话 / WhatsApp</label><input id="oPhone" class="form-control" maxlength="40" inputmode="tel" /></div>
+          </div>
+          <div class="form-group"><label>收货地址（选填）</label><input id="oAddr" class="form-control" maxlength="300" /></div>
+          <div class="form-group"><label>备注（选填）</label><input id="oNote" class="form-control" maxlength="300" /></div>
+          <button class="btn btn-primary" id="oSave">保存订单</button>
+        </div>
+        <select id="oFilter" class="form-control" style="margin-bottom:10px;">
+          <option value="all">全部订单</option><option value="new">待付款</option><option value="paid">已付款</option>
+          <option value="shipped">已发货</option><option value="done">已完成</option><option value="refund">已退款</option><option value="cancel">已取消</option>
+        </select>
+        <div id="oList"></div>
+      </div>
+
       <div id="formView" class="panel hidden">
         <div class="panel-title"><span id="formTitle">发布商品</span></div>
         <div class="form-group">
@@ -132,10 +170,41 @@
           <div><label>现价 ₸</label><input id="fPrice" type="number" inputmode="numeric" class="form-control" /></div>
           <div><label>原价 ₸（选填，显示划线价）</label><input id="fOrig" type="number" inputmode="numeric" class="form-control" /></div>
         </div>
-        <div class="form-group"><label>库存（选填，不填就不显示）</label><input id="fStock" type="number" inputmode="numeric" class="form-control" placeholder="例如 20" /></div>
+        <div class="two-col form-group">
+          <div><label>进价 ₸（选填，只有你能看到）</label><input id="fCost" type="number" inputmode="numeric" class="form-control" /></div>
+          <div><label>拼多多链接（选填，只有你能看到）</label><input id="fUrl" class="form-control" maxlength="500" placeholder="https://..." /></div>
+        </div>
         <div class="form-group">
-          <label>规格（选填，每行一组：名称: 选项1, 选项2）</label>
-          <textarea id="fSpecs" rows="3" class="form-control" placeholder="颜色: 黑色, 白色&#10;尺码: S, M, L"></textarea>
+          <label>颜色（选填，用逗号隔开；没有就留空）</label>
+          <input id="fColors" class="form-control" maxlength="200" placeholder="黑色, 白色, 杏色" />
+        </div>
+        <div class="form-group">
+          <label>尺码（国际码，选填）</label>
+          <input id="fSizes" class="form-control" maxlength="100" placeholder="S, M, L, XL" />
+          <div class="adm-actions" style="margin-top:6px;"><button type="button" class="btn btn-outline btn-sm" id="fGen">生成库存表</button>
+          <button type="button" class="btn btn-outline btn-sm" id="fSizeQuick">S M L XL</button></div>
+        </div>
+        <div class="form-group hidden" id="fVarWrap">
+          <label>每个颜色 / 尺码的库存（加价：这个组合比现价贵多少，可不填）</label>
+          <div id="fVarTable" class="var-table"></div>
+        </div>
+        <div class="form-group" id="fStockWrap"><label>库存（没有颜色尺码时填；选填，不填就不显示）</label><input id="fStock" type="number" inputmode="numeric" class="form-control" placeholder="例如 20" /></div>
+        <div class="form-group">
+          <label>商品信息（选填，每行一条：名称: 内容；不填就不显示）</label>
+          <textarea id="fInfo" rows="4" class="form-control" placeholder="面料: 棉 80%&#10;版型: 宽松&#10;模特身高: 168cm 穿 S"></textarea>
+        </div>
+        <div class="form-group">
+          <label>尺码表图片（选填）</label>
+          <div id="fSizeBox"></div>
+          <button type="button" class="btn btn-outline btn-sm" id="fSizePick">选择图片</button>
+          <button type="button" class="btn btn-outline btn-sm hidden" id="fSizeRm">删除</button>
+          <input type="file" id="fSizeFile" accept="image/*" class="hidden" />
+        </div>
+        <div class="form-group">
+          <label>商品详情长图（选填，最多 20 张，按顺序从上到下显示）</label>
+          <div id="fDetail" class="adm-photos" style="flex-wrap:wrap;"></div>
+          <button type="button" class="btn btn-outline btn-sm" id="fAddDetail">＋ 添加详情图</button>
+          <input type="file" id="fDetailFile" accept="image/*" multiple class="hidden" />
         </div>
         <div class="form-group"><label>描述（选填）</label><textarea id="fDesc" rows="4" class="form-control" maxlength="2000"></textarea></div>
         <div class="adm-actions">
@@ -152,9 +221,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>window.supabase || document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
-  <script src="js/dialog.js?v=20261205b"></script>
-  <script src="js/config.js?v=20261205b"></script>
-  <script src="js/i18n.js?v=20261205b"></script>
-  <script src="js/admin.js?v=20261205b"></script>
+  <script src="js/dialog.js?v=20261205c"></script>
+  <script src="js/config.js?v=20261205c"></script>
+  <script src="js/i18n.js?v=20261205c"></script>
+  <script src="js/admin.js?v=20261205c"></script>
 </body>
 </html>
