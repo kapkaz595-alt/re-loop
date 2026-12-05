@@ -133,8 +133,11 @@
     $('settingsView').classList.toggle('hidden', status !== 'settings');
     $('bannerView').classList.toggle('hidden', status !== 'banners');
     $('ordersView').classList.toggle('hidden', status !== 'orders');
+    $('chatView').classList.toggle('hidden', status !== 'chat');
+    if (status !== 'chat') stopThread();
     $('lowStock').classList.add('hidden');
     if (status === 'banners') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadBanners(); }
+    if (status === 'chat') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadThreads(); }
     if (status === 'orders') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadOrders(); }
     if (status === 'form') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return; }
     if (status === 'settings') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadSettings(); }
@@ -559,9 +562,10 @@
         <div style="font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.6;">
           ${[o.color, o.size].filter(Boolean).map(esc).join(' / ')} × ${o.qty} · ${money(o.unit_price)}${profit != null ? ' · 利润 ' + money(profit) : ''}<br>
           ${esc(o.customer || '')} ${o.phone ? '· ' + esc(o.phone) : ''} ${o.address ? '<br>📍 ' + esc(o.address) : ''} ${o.note ? '<br>📝 ' + esc(o.note) : ''}<br>
-          ${fmt(o.created_at)}
+          ${fmt(o.created_at)}${o.status === 'new' && o.expires_at ? ` · <b style="color:#D46B08;">剩 <span data-exp="${esc(o.expires_at)}">--:--</span> 自动取消</b>` : ''}
         </div>
         <div class="adm-actions" style="margin-top:8px;">
+          ${o.buyer_id ? `<button class="btn btn-primary btn-sm" style="width:auto;" data-chat="${esc(o.buyer_id)}">💬 聊天</button>` : ''}
           ${Object.keys(ORDER_ST).filter(k => k !== o.status).map(k => `<button class="btn ${k === 'cancel' || k === 'refund' ? 'btn-danger' : 'btn-outline'} btn-sm" data-ost="${k}" data-oid="${o.id}">${ORDER_ST[k]}</button>`).join('')}
         </div>
       </div>`;
@@ -592,6 +596,125 @@
     toast('已记录，库存已扣减');
     loadOrders(); loadStats();
   });
+
+  // ---------------- 聊天 ----------------
+  let thBuyer = null, thLast = 0, thMsgs = [], thTimer = null, lastUnread = -1, clockOff = 0;
+  let actx = null;
+  function unlock() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+  document.addEventListener('pointerdown', unlock);
+  function ding() {
+    try {
+      unlock(); if (!actx) return;
+      [[880, 0], [1175, 0.13]].forEach(([f, d]) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + d;
+        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        o.start(t0); o.stop(t0 + 0.28);
+      });
+      if (navigator.vibrate) navigator.vibrate(80);
+    } catch (e) {}
+  }
+  const hhmm = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function setChatBadge(n) { const b = $('c_chat'); b.textContent = n; b.classList.toggle('hidden', !n); }
+  async function pollAdminUnread() {
+    if ($('adminView').classList.contains('hidden')) return;
+    const { data } = await sb.rpc('admin_chat_unread');
+    if (!data) return;
+    if (lastUnread >= 0 && data.count > lastUnread) {
+      ding(); toast('💬 收到新消息 / 新订单');
+      if (status === 'chat' && !thBuyer) loadThreads();
+      if (status === 'orders') loadOrders();
+    }
+    lastUnread = data.count; setChatBadge(data.count);
+  }
+  async function loadThreads() {
+    stopThread();
+    $('thView').classList.add('hidden'); $('thList').classList.remove('hidden');
+    const { data } = await sb.rpc('admin_threads');
+    const rows = data || [];
+    $('thList').innerHTML = rows.length ? rows.map(t => `
+      <div class="th-li" data-th="${esc(t.buyer_id)}">
+        <div style="min-width:0;"><b>${esc(t.buyer_id)}</b>${t.pending ? ` <span class="tag tag-blue">待付款 ${t.pending}</span>` : ''}
+          <div style="font-size:12.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.last_text || '')}</div></div>
+        <div style="text-align:right;flex-shrink:0;"><div style="font-size:11px;color:var(--sub);">${hhmm(t.last_at)}</div>${t.unread ? `<span class="tag tag-red">${t.unread}</span>` : ''}</div>
+      </div>`).join('') : '<div class="center-note">还没有买家消息</div>';
+  }
+  function stopThread() { clearInterval(thTimer); thBuyer = null; }
+  function thHtml(m) {
+    if (m.kind === 'sys') { const b = m.body || ''; return `<div class="th-sys">${b === 'expired' ? '超时未付款，自动取消' : b === 'buyer_cancel' ? '买家取消了订单' : b.indexOf('status:') === 0 ? '订单状态：' + (ORDER_ST[b.slice(7)] || b) : esc(b)}</div>`; }
+    if (m.kind === 'order' && m.order) {
+      const o = m.order;
+      return `<div class="th-row buyer"><div class="th-order"><b>🛍 ${esc(o.item_title)}</b> <span class="o-st">${ORDER_ST[o.status]}</span><br>
+        ${esc([o.color, o.size].filter(Boolean).join(' / '))} × ${o.qty} · ${money(o.unit_price * o.qty)}<br>
+        👤 ${esc(o.customer || '')} · ${esc(o.phone || '')}<br>📍 ${esc(o.address || '')}${o.note ? '<br>📝 ' + esc(o.note) : ''}
+        ${o.status === 'new' && o.expires_at ? `<br><b style="color:#D46B08;">剩 <span data-exp="${esc(o.expires_at)}">--:--</span> 自动取消</b>` : ''}
+        <div class="adm-actions" style="margin-top:6px;">${['paid', 'shipped', 'done', 'cancel'].filter(k => k !== o.status).map(k => `<button class="btn ${k === 'cancel' ? 'btn-danger' : 'btn-outline'} btn-sm" data-ost="${k}" data-oid="${o.id}">${ORDER_ST[k]}</button>`).join('')}</div></div><i>${hhmm(m.created_at)}</i></div>`;
+    }
+    const it = m.item, ph = it && it.photo;
+    return `<div class="th-row ${m.from_shop ? 'shop' : 'buyer'}">${it ? `<div class="th-item">${ph ? `<img src="${esc(ph)}" alt="" />` : ''}<div><b>${esc(it.title)}</b><br>${money(it.price)}</div></div>` : ''}${m.body ? `<div class="th-bub">${esc(m.body)}</div>` : ''}<i>${hhmm(m.created_at)}</i></div>`;
+  }
+  function renderThread(stick) {
+    const box = $('thBody'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = thMsgs.map(thHtml).join('') || '<div class="th-sys">还没有消息</div>';
+    tickExp();
+    if (stick || near) box.scrollTop = box.scrollHeight;
+  }
+  async function pollThread(full) {
+    if (!thBuyer) return;
+    const { data } = await sb.rpc('admin_thread', { p_buyer: thBuyer, p_after: full ? 0 : thLast, p_mark: true });
+    if (!data || !thBuyer) return;
+    const fresh = data.msgs || [];
+    if (full) { thMsgs = fresh; } else if (fresh.length) thMsgs = thMsgs.concat(fresh); else return;
+    thLast = thMsgs.length ? thMsgs[thMsgs.length - 1].id : 0;
+    const hasIn = fresh.some(m => !m.from_shop);
+    renderThread(full || hasIn);
+    if (!full && hasIn) ding();
+    if (!full && fresh.some(m => m.kind === 'sys')) pollThread(true);
+  }
+  async function openThread(buyer) {
+    thBuyer = buyer; thLast = 0; thMsgs = [];
+    if (status !== 'chat') setTab('chat');
+    $('thList').classList.add('hidden'); $('thView').classList.remove('hidden');
+    $('thTitle').textContent = buyer;
+    await pollThread(true);
+    $('thBody').scrollTop = $('thBody').scrollHeight;
+    clearInterval(thTimer); thTimer = setInterval(() => pollThread(false), 3000);
+    pollAdminUnread();
+  }
+  function tickExp() {
+    document.querySelectorAll('[data-exp]').forEach(el => {
+      const ms = Date.parse(el.dataset.exp) - Date.now();
+      const s = Math.max(0, Math.floor(ms / 1000));
+      el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    });
+  }
+  setInterval(tickExp, 1000);
+  $('thList').addEventListener('click', e => { const t = e.target.closest('[data-th]'); if (t) openThread(t.dataset.th); });
+  $('thBack').addEventListener('click', loadThreads);
+  async function thSend() {
+    const body = $('thInput').value.trim();
+    if (!body || !thBuyer) return;
+    $('thSend').disabled = true;
+    const { data, error } = await sb.rpc('admin_send', { p_buyer: thBuyer, p_body: body });
+    $('thSend').disabled = false;
+    if (error || !data || data.error) return toast('发送失败');
+    $('thInput').value = '';
+    pollThread(false);
+  }
+  $('thSend').addEventListener('click', thSend);
+  $('thInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); thSend(); } });
+  $('thBody').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ost]');
+    if (!b) return;
+    if (b.dataset.ost === 'cancel' && !(await askConfirm('取消这个订单？库存会自动加回'))) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('admin_set_order_status', { p_id: b.dataset.oid, p_status: b.dataset.ost });
+    if (error || !data || data.error) { b.disabled = false; return toast('操作失败'); }
+    pollThread(true); loadStats();
+  });
+  document.getElementById('oList').addEventListener('click', e => { const c = e.target.closest('[data-chat]'); if (c) openThread(c.dataset.chat); });
+  setInterval(pollAdminUnread, 5000);
+  setTimeout(pollAdminUnread, 1500);
 
   // ---------------- 首页横幅 ----------------
   let bEdit = null;   // 正在编辑的横幅
