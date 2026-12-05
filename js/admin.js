@@ -513,14 +513,18 @@
 
 
   // ---------------- 低库存 ----------------
+  let lowOpen = false;
+  document.addEventListener('click', e => { if (e.target.closest('[data-lowtoggle]')) { lowOpen = !lowOpen; loadLow(); } });
   async function loadLow() {
     const { data } = await sb.rpc('admin_low_stock');
     const box = $('lowStock');
     if (!data || !data.length) return box.classList.add('hidden');
     box.classList.remove('hidden');
-    box.innerHTML = '<div class="panel-title">⚠ 快卖完了（' + data.length + '）</div>' + data.map(x => `
+    box.innerHTML = `<div class="panel-title" data-lowtoggle style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin:0;">
+        <span>⚠ 快卖完了（${data.length}）</span><span style="font-size:18px;color:var(--sub);">${lowOpen ? '▾' : '▸'}</span></div>
+      <div class="${lowOpen ? '' : 'hidden'}" style="margin-top:8px;">` + data.map(x => `
       <div class="low-row">${esc(x.title)}${x.c || x.s ? ' · ' + esc([x.c, x.s].filter(Boolean).join(' / ')) : ''} —
-      <b style="color:${x.stock === 0 ? '#CF1322' : '#D46B08'};">${x.stock === 0 ? '已售罄' : '剩 ' + x.stock}</b></div>`).join('');
+      <b style="color:${x.stock === 0 ? '#CF1322' : '#D46B08'};">${x.stock === 0 ? '已售罄' : '剩 ' + x.stock}</b></div>`).join('') + '</div>';
   }
 
   // ---------------- 订单 ----------------
