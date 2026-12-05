@@ -25,6 +25,8 @@
     shop: { name: 'RE-LOOP', whatsapp: '', hot: '', hours: '', notice: '', faq: '' },
     home: { banners: [], cats: null, new: [], sale: [], rec: [] },
     specSel: {},
+    sel: { c: '', s: '' },
+    selItem: null,
     followIds: new Set(),
     followList: [],
     fans: 0,
@@ -374,7 +376,7 @@
     fillSimple('pubCond', ['0', '1', '2', '3'], i => t('cond' + i));
     fillSimple('pubNeg', ['0', '1'], i => t('neg' + i));
     const cSel = $('pubCat');
-    const cVal = cSel.value || 'electronics';
+    const cVal = cSel.value || 'w_top';
     const ci = { kk: 2, ru: 3, zh: 4 }[state.lang];
     cSel.innerHTML = CATS.map(c => `<option value="${c[0]}">${c[1]} ${esc(c[ci])}</option>`).join('');
     cSel.value = cVal;
@@ -639,6 +641,14 @@
     const sold = it.stock === 0;
     const specs = (Array.isArray(it.specs) ? it.specs : []).filter(s => s && s.n && Array.isArray(s.v) && s.v.length);
     state.specSel = {};
+    const vars = Array.isArray(it.variants) ? it.variants : [];
+    const colors = [...new Set(vars.map(v => v.c || '').filter(Boolean))];
+    const sizes = [...new Set(vars.map(v => v.s || '').filter(Boolean))];
+    state.sel = { c: colors.length === 1 ? colors[0] : '', s: sizes.length === 1 ? sizes[0] : '' };
+    state.selItem = it;
+    const detailImgs = (it.detail_imgs || []).map(safeImg).filter(Boolean);
+    const sizeImg = safeImg(it.size_img);
+    const info = (Array.isArray(it.info) ? it.info : []).filter(x => x && x.n && x.v);
     const stockTxt = it.stock == null ? '' : (sold ? t('soldOut') : (it.stock <= 10 ? t('stockLeft', { n: it.stock }) : t('inStock', { n: it.stock })));
     const disc = it.orig_price && it.orig_price > it.price ? Math.round((1 - it.price / it.orig_price) * 100) : 0;
     const bar = sold
@@ -652,12 +662,17 @@
 
     $('itemModalBody').innerHTML = `
       <div class="d-hero">${gallery}</div>
-      <div class="d-price"><span class="d-price-n">${price(it.price)}${it.orig_price && it.orig_price > it.price ? ` <s class="d-orig">${price(it.orig_price)}</s>` : ''}${disc >= 5 ? ` <span class="d-disc">-${disc}%</span>` : ''}</span><span class="d-price-r">${esc(stockTxt)}</span></div>
+      <div class="d-price"><span class="d-price-n" id="dPriceN">${price(it.price)}${it.orig_price && it.orig_price > it.price ? ` <s class="d-orig">${price(it.orig_price)}</s>` : ''}${disc >= 5 ? ` <span class="d-disc">-${disc}%</span>` : ''}</span><span class="d-price-r" id="dStockTxt">${esc(stockTxt)}</span></div>
       <div class="d-card d-main">
         <div class="d-title">${esc(it.title)}</div>
         <div class="d-chips">${cat ? `<span>${cat[1]} ${esc(cat[ci])}</span>` : ''}</div>
         <div class="d-stats" id="dStats">${it.views != null ? '👁 ' + esc(t('stViews', { n: it.views })) : ''}</div>
       </div>
+      ${vars.length ? `<div class="d-card" id="dVars">
+        ${colors.length ? `<div class="spec-group"><div class="d-h">${esc(t('colorLabel'))}</div><div id="dColors">${colors.map(c => `<button type="button" class="preset-chip" data-vc="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''}
+        ${sizes.length ? `<div class="spec-group"><div class="d-h" style="display:flex;justify-content:space-between;align-items:center;"><span>${esc(t('sizeLabel'))}</span>${sizeImg ? `<button type="button" class="size-link" data-act="sizechart">📏 ${esc(t('sizeChart'))}</button>` : ''}</div><div id="dSizes">${sizes.map(s => `<button type="button" class="preset-chip" data-vs="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>` : ''}
+      </div>` : ''}
+      ${info.length ? `<div class="d-card"><div class="d-h">${esc(t('infoTitle'))}</div>${info.map(x => `<div class="d-info"><span>${esc(x.n)}</span><b>${esc(x.v)}</b></div>`).join('')}</div>` : ''}
       ${specs.length ? `<div class="d-card" id="dSpecs">${specs.map((s, gi) => `
         <div class="spec-group">
           <div class="d-h">${esc(s.n)}</div>
@@ -667,12 +682,18 @@
         <div class="d-h">${esc(t('descTitle'))}</div>
         <p class="d-desc">${esc(it.descr || t('noDesc'))}</p>
       </div>
+      ${detailImgs.length ? `<div class="d-card" style="padding:0;overflow:hidden;"><div class="d-h" style="padding:14px 14px 8px;">${esc(t('detailTitle'))}</div><div class="d-long" id="dLong">${detailImgs.map(s => `<img src="${esc(s)}" alt="" loading="lazy" />`).join('')}</div></div>` : ''}
       <div class="d-card d-shop">
         <div style="font-weight:800;font-size:14px;">🏬 ${esc(state.shop.name)}</div>
         <div class="d-stats" style="margin-top:4px;">${esc(t('shopTip'))}</div>
       </div>
       <div id="dSimilar"></div>`;
     $('detailBar').innerHTML = bar;
+    refreshVariantUI();
+    const lg = $('dLong');
+    if (lg) lg.addEventListener('click', e => {
+      if (e.target.tagName === 'IMG') openViewer(detailImgs, Array.from(lg.children).indexOf(e.target));
+    });
 
     const g = $('dGallery');
     if (g && $('dCount')) {
@@ -726,19 +747,62 @@
     } catch (e) {}
   }
 
+  // 颜色 × 尺码：可选状态、价格、库存提示
+  function variantOf(it, c, s) {
+    return (it.variants || []).find(v => (v.c || '') === (c || '') && (v.s || '') === (s || ''));
+  }
+  function refreshVariantUI() {
+    const it = state.selItem;
+    if (!it || !Array.isArray(it.variants) || !it.variants.length) return;
+    const { c, s } = state.sel;
+    const ok = (v) => (v.stock || 0) > 0;
+    document.querySelectorAll('#dColors [data-vc]').forEach(b => {
+      const has = it.variants.some(v => (v.c || '') === b.dataset.vc && (!s || (v.s || '') === s) && ok(v));
+      b.classList.toggle('selected', b.dataset.vc === c);
+      b.classList.toggle('disabled', !has);
+    });
+    document.querySelectorAll('#dSizes [data-vs]').forEach(b => {
+      const has = it.variants.some(v => (v.s || '') === b.dataset.vs && (!c || (v.c || '') === c) && ok(v));
+      b.classList.toggle('selected', b.dataset.vs === s);
+      b.classList.toggle('disabled', !has);
+    });
+    const colors = new Set(it.variants.map(v => v.c || '').filter(Boolean));
+    const sizes = new Set(it.variants.map(v => v.s || '').filter(Boolean));
+    const complete = (!colors.size || c) && (!sizes.size || s);
+    const v = complete ? variantOf(it, c, s) : null;
+    const base = v ? it.price + (Number(v.add) || 0) : it.price;
+    const disc = it.orig_price && it.orig_price > base ? Math.round((1 - base / it.orig_price) * 100) : 0;
+    if ($('dPriceN')) $('dPriceN').innerHTML = price(base) + (it.orig_price && it.orig_price > base ? ` <s class="d-orig">${price(it.orig_price)}</s>` : '') + (disc >= 5 ? ` <span class="d-disc">-${disc}%</span>` : '');
+    const n = v ? (v.stock || 0) : it.stock;
+    if ($('dStockTxt')) $('dStockTxt').textContent = n == null ? '' : (n === 0 ? t('soldOut') : (n <= 10 ? t('stockLeft', { n }) : t('inStock', { n })));
+  }
+
   function buyViaWhatsApp(id) {
     const it = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id) || state.extra[id];
     if (!it) return;
     if (!state.shop.whatsapp) return toast(t('waMissing'));
-    const specs = (Array.isArray(it.specs) ? it.specs : []).filter(s => s && s.n && Array.isArray(s.v) && s.v.length);
     const lines = [];
-    for (let gi = 0; gi < specs.length; gi++) {
-      const vi = state.specSel[gi];
-      if (vi == null) return toast(t('pickSpec', { n: specs[gi].n }));
-      lines.push(specs[gi].n + ': ' + specs[gi].v[vi]);
+    let unit = it.price;
+    const vars = Array.isArray(it.variants) ? it.variants : [];
+    if (vars.length) {
+      const hasC = vars.some(v => v.c), hasS = vars.some(v => v.s);
+      if (hasC && !state.sel.c) return toast(t('pickSpec', { n: t('colorLabel') }));
+      if (hasS && !state.sel.s) return toast(t('pickSpec', { n: t('sizeLabel') }));
+      const v = variantOf(it, state.sel.c, state.sel.s);
+      if (!v || !(v.stock > 0)) return toast(t('soldOut'));
+      unit = it.price + (Number(v.add) || 0);
+      if (state.sel.c) lines.push(t('colorLabel') + ': ' + state.sel.c);
+      if (state.sel.s) lines.push(t('sizeLabel') + ': ' + state.sel.s);
+    } else {
+      const specs = (Array.isArray(it.specs) ? it.specs : []).filter(s => s && s.n && Array.isArray(s.v) && s.v.length);
+      for (let gi = 0; gi < specs.length; gi++) {
+        const vi = state.specSel[gi];
+        if (vi == null) return toast(t('pickSpec', { n: specs[gi].n }));
+        lines.push(specs[gi].n + ': ' + specs[gi].v[vi]);
+      }
     }
     const link = location.origin + location.pathname + '?item=' + it.id;
-    const msg = [t('waHello'), it.title, ...lines, price(it.price), link].join('\n');
+    const msg = [t('waHello'), it.title, ...lines, price(unit), link].join('\n');
     const url = 'https://wa.me/' + state.shop.whatsapp + '?text=' + encodeURIComponent(msg);
     const w = window.open(url, '_blank');
     if (!w) location.href = url;
@@ -1266,6 +1330,11 @@
       if (r) openSeller(r.dataset.seller);
     });
     $('itemModal').addEventListener('click', e => {
+      const vc = e.target.closest('[data-vc]');
+      if (vc) { if (!vc.classList.contains('disabled')) { state.sel.c = state.sel.c === vc.dataset.vc ? '' : vc.dataset.vc; refreshVariantUI(); } return; }
+      const vs = e.target.closest('[data-vs]');
+      if (vs) { if (!vs.classList.contains('disabled')) { state.sel.s = state.sel.s === vs.dataset.vs ? '' : vs.dataset.vs; refreshVariantUI(); } return; }
+      if (e.target.closest('[data-act="sizechart"]')) { const im = safeImg(state.selItem && state.selItem.size_img); if (im) openViewer([im], 0); return; }
       const sp = e.target.closest('[data-spec]');
       if (sp) {
         const gi = sp.dataset.spec;
