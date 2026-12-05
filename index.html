@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>VELA</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205d" />
+  <link rel="stylesheet" href="css/style.css?v=20261205e" />
   <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.seller-page{z-index:110}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
@@ -139,11 +139,16 @@
         <div class="panel-title"><span data-i18n="noticeTitle"></span></div>
         <p id="noticeTxt" style="font-size:13.5px;line-height:1.65;white-space:pre-wrap;"></p>
       </div>
+      <div class="panel">
+        <div class="panel-title"><span data-i18n="myOrders"></span></div>
+        <div id="ordersBox"></div>
+      </div>
       <div class="panel" style="text-align:center;">
         <div class="panel-title"><span data-i18n="shopContact"></span></div>
         <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin:4px 0 6px;" data-i18n="shopTip"></p>
         <p id="hoursTxt" class="hidden" style="font-size:13px;color:var(--sub);margin:0 0 12px;"></p>
-        <a id="waChatBtn" class="btn btn-wa" style="text-decoration:none;display:flex;" target="_blank" rel="noopener" data-i18n="waChat"></a>
+        <button type="button" class="btn btn-primary" id="openChatBtn" style="position:relative;"><span data-i18n="openChat"></span><span id="chatDot" class="tab-dot hidden" style="position:absolute;top:-6px;right:10px;">0</span></button>
+        <a id="waChatBtn" class="hidden" target="_blank" rel="noopener"></a>
       </div>
       <div class="panel hidden" id="faqPanel">
         <div class="panel-title"><span data-i18n="faqTitle"></span></div>
@@ -264,6 +269,32 @@
     <div class="detail-bar" id="detailBar"></div>
   </div>
 
+  <!-- 客服聊天 -->
+  <div id="chatPage" class="detail-page chat-page">
+    <div class="chat-head"><button type="button" class="chat-back" id="chatBack" aria-label="Back">‹</button><div><b data-i18n="chatTitle"></b><small id="chatSub"></small></div></div>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-ctx hidden" id="chatCtx"></div>
+    <div class="chat-input"><textarea id="chatInput" rows="1" maxlength="1000" data-i18n-ph="chatPh"></textarea><button type="button" class="btn btn-primary" id="chatSend" data-i18n="send"></button></div>
+  </div>
+
+  <!-- 下单 -->
+  <div id="orderModal" class="modal-mask" style="z-index:300;">
+    <div class="modal-sheet">
+      <div class="modal-header"><strong data-i18n="orderTitle"></strong><button type="button" class="close-btn" data-close="orderModal">✕</button></div>
+      <div id="orderSum" class="o-sum"></div>
+      <div class="two-col form-group">
+        <div><label data-i18n="qtyLabel"></label><select id="oQty" class="form-control"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div><label data-i18n="totalLbl"></label><div id="oTotal" class="o-total"></div></div>
+      </div>
+      <div class="form-group"><label data-i18n="nameLabel"></label><input id="oName" class="form-control" maxlength="60" autocomplete="name" /></div>
+      <div class="form-group"><label data-i18n="waPhoneLabel"></label><input id="oPhone" class="form-control" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+7 701 000 00 00" /></div>
+      <div class="form-group"><label data-i18n="addrLabel"></label><textarea id="oAddr" rows="2" class="form-control" maxlength="300" autocomplete="street-address"></textarea></div>
+      <div class="form-group"><label data-i18n="noteLabel"></label><input id="oNote" class="form-control" maxlength="300" /></div>
+      <p style="font-size:12px;color:var(--sub);line-height:1.5;margin-bottom:10px;" data-i18n="orderTip"></p>
+      <button type="button" class="btn btn-primary" id="orderSubmit" data-i18n="orderSubmit"></button>
+    </div>
+  </div>
+
   <!-- 卖家主页 -->
   <div id="sellerPage" class="detail-page seller-page">
     <button type="button" class="detail-back" id="sellerBack" aria-label="Back">‹</button>
@@ -286,9 +317,9 @@
     </div>
   </div>
 
-  <script src="js/dialog.js?v=20261205d"></script>
-  <script src="js/config.js?v=20261205d"></script>
-  <script src="js/i18n.js?v=20261205d"></script>
-  <script src="js/app.js?v=20261205d"></script>
+  <script src="js/dialog.js?v=20261205e"></script>
+  <script src="js/config.js?v=20261205e"></script>
+  <script src="js/i18n.js?v=20261205e"></script>
+  <script src="js/app.js?v=20261205e"></script>
 </body>
 </html>
