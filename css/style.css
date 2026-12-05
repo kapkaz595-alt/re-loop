@@ -1,14 +1,14 @@
 :root {
-  --primary: #FF5A36;
-  --primary-dark: #E04422;
-  --primary-light: #FFF0EC;
-  --bg-outer: #E8ECEF;
-  --bg: #F6F7F9;
+  --primary: #C4756A;
+  --primary-dark: #A95A4F;
+  --primary-light: #F9E6E1;
+  --bg-outer: #EFE6E0;
+  --bg: #FBF6F1;
   --card: #FFFFFF;
-  --text: #1F2329;
-  --sub: #646A73;
+  --text: #2B2422;
+  --sub: #8A7770;
   --muted: #86909C;
-  --border: #E5E6EB;
+  --border: #EBD9D2;
   --green: #00B42A;
   --green-bg: #E8FFEA;
   --orange: #FF7D00;
@@ -796,7 +796,7 @@ html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 .seg button.on { background: var(--primary-light); color: var(--primary); font-weight: 800; }
 
 /* ---------- 新首页设计 ---------- */
-.topbar { background: linear-gradient(180deg, #FFEFE9 0%, rgba(255,255,255,.96) 100%); border-bottom: none; }
+.topbar { background: linear-gradient(180deg, #F7D9D3 0%, rgba(255,255,255,.96) 100%); border-bottom: none; }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .brand .logo { font-size: 26px; line-height: 1; }
 .brand-txt { display: flex; flex-direction: column; line-height: 1.1; font-weight: 900; letter-spacing: -.3px; font-size: clamp(16px, 5vw, 19px); }
@@ -836,7 +836,7 @@ html, body { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 
 /* 底部导航：中间突出的发布按钮 */
 .tab-item.sell { color: var(--primary); font-weight: 800; }
-.tab-item.sell .tab-icon { width: 52px; height: 52px; margin-top: -26px; background: var(--primary); color: #fff; font-size: 30px; font-weight: 300; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(255,90,54,.45), 0 0 0 5px #fff; }
+.tab-item.sell .tab-icon { width: 52px; height: 52px; margin-top: -26px; background: var(--primary); color: #fff; font-size: 30px; font-weight: 300; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(196,117,106,.45), 0 0 0 5px #fff; }
 .tab-item.sell.active .tab-icon { background: var(--primary-dark); }
 .tabbar { overflow: visible; }
 
@@ -876,7 +876,7 @@ body.noscroll { overflow: hidden; }
 .d-gallery img { width: 100%; height: 100%; object-fit: contain; flex-shrink: 0; scroll-snap-align: start; background: #F5F6F8; }
 .d-empty { align-items: center; justify-content: center; font-size: 64px; color: #C9CDD4; }
 .d-count { position: absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
-.d-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: linear-gradient(90deg, #FF5A36 0%, #FF8A3D 100%); color: #fff; padding: 12px 14px; }
+.d-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: linear-gradient(90deg, #C4756A 0%, #FF8A3D 100%); color: #fff; padding: 12px 14px; }
 .d-price-n { font-size: 28px; font-weight: 900; letter-spacing: -.5px; }
 .d-price-r { font-size: 12.5px; font-weight: 600; opacity: .95; text-align: right; }
 .d-card { background: #fff; margin: 8px 10px 0; border-radius: 14px; padding: 13px 14px; border: 1px solid var(--border); }
@@ -895,7 +895,7 @@ body.noscroll { overflow: hidden; }
 
 /* ---------- 收藏按钮（详情页右上角） ---------- */
 .detail-fav { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 5; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.detail-fav.on { color: #FF5A36; background: rgba(255,255,255,.92); }
+.detail-fav.on { color: #C4756A; background: rgba(255,255,255,.92); }
 .detail-fav:disabled { opacity: .6; }
 
 /* 城市筛选放进搜索框右侧，排序栏只留标签 */
@@ -953,7 +953,7 @@ select.form-control { background-color: #FAFAFB; }
 
 /* ---------- v3：关注 / 卖家主页 ---------- */
 .d-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
-.btn-follow { border: none; background: var(--primary, #FF5A36); color: #fff; border-radius: 16px; padding: 7px 14px; font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.btn-follow { border: none; background: var(--primary, #C4756A); color: #fff; border-radius: 16px; padding: 7px 14px; font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; white-space: nowrap; }
 .btn-follow.on { background: #F0F1F4; color: var(--sub, #6B7280); }
 .btn-follow:disabled { opacity: .6; }
 .seller-page { z-index: 110; }
@@ -997,10 +997,24 @@ select.form-control { background-color: #FAFAFB; }
 /* ---------- v6：服装 ---------- */
 #dVars .preset-chip { display: inline-block; width: auto; margin: 0 8px 8px 0; padding: 8px 16px; }
 .preset-chip.disabled { opacity: .35; text-decoration: line-through; pointer-events: none; }
-.size-link { border: none; background: none; color: var(--primary, #FF5A36); font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; }
+.size-link { border: none; background: none; color: var(--primary, #C4756A); font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; }
 .d-info { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
 .d-info:first-of-type { border-top: none; }
 .d-info span { color: var(--sub); flex-shrink: 0; }
 .d-info b { text-align: right; font-weight: 700; }
 .d-long img { display: block; width: 100%; height: auto; }
- 
+
+/* ---------- VELA 玫瑰粉主题 ---------- */
+.topbar { background: linear-gradient(180deg, #F7D9D3 0%, #FBEDE8 100%); }
+.brand .logo { width: 44px; height: 44px; flex-shrink: 0; }
+.brand-txt { letter-spacing: .5px; color: #2B2422; }
+.tabbar { background: #FBE3DC; border-top: none; }
+.tab-item { color: #A98B83; }
+.tab-item.active { color: var(--primary); }
+.search-box { border-radius: 999px; background: #FBF3EE; border: 1px solid #E8CFC7; padding: 4px 10px 4px 4px; }
+.search-box:focus-within { border-color: var(--primary); }
+.search-ico { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: #fff; opacity: 1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.search-box input { padding: 8px 8px; }
+.btn-primary { background: var(--primary); }
+.tab-icon { display: flex; align-items: center; justify-content: center; height: 24px; }
+.tab-item.active .tab-icon svg { fill: currentColor; fill-opacity: .18; }
