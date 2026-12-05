@@ -15,6 +15,7 @@
   let itemMap = {};
   let editing = null;   // 正在编辑的商品 id；null=新建
   let formPhotos = [];  // 表单里的图片 URL
+  let formVars = [], formSize = '', formDetail = [];
 
   const STATUS_TXT = { pending: '待审核', approved: '上架中', rejected: '已下架', deleted: '已删除', all: '全部' };
 
@@ -72,6 +73,7 @@
     $('logoutBtn').classList.add('hidden');
   }
 
+  const money = n => Number(n || 0).toLocaleString('ru-RU') + ' ₸';
   const REASONS = ['诈骗', '违禁品', '虚假图片', '广告/留联系方式', '其他'];
   const PRESET_TXT = ['物品还在吗？', '请留电话', '想看实物', '想当面交易'];
   const fmt = d => d ? new Date(d).toLocaleString('zh-CN') : '-';
@@ -81,14 +83,17 @@
     if (!data) return;
     const cells = [
       ['用户', data.users_total], ['今日新用户', data.users_today], ['上架商品', data.items_live],
-      ['总浏览', data.views_total], ['今日新商品', data.items_today], ['收藏总数', data.favs_total || 0]
+      ['今日订单', data.orders_today || 0], ['待付款', data.orders_new || 0], ['收藏总数', data.favs_total || 0],
+      ['本月销售额', money(data.revenue_month)], ['本月利润', money(data.profit_month)], ['总浏览', data.views_total]
     ];
     $('stats').innerHTML = cells.map(c => `<div class="stat"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
     $('c_reports').textContent = data.reports_open || 0;
     $('c_banned').textContent = data.banned || 0;
+    $('c_orders').textContent = data.orders_new || '';
   }
 
-  const CAT_TXT = { electronics: '数码', fashion: '服饰', sports: '运动', home: '家居', books: '图书', kids: '母婴', auto: '汽车', other: '其他' };
+  const CAT_LIST = [['w_coat', '🧥 外套'], ['w_top', '👚 上衣'], ['w_dress', '👗 裙装'], ['w_pants', '👖 裤装'], ['w_shoes', '👠 鞋靴'], ['w_bag', '👜 包包'], ['w_acc', '🧣 配饰'], ['w_home', '🩱 内衣家居']];
+  const CAT_TXT = {}; CAT_LIST.forEach(c => { CAT_TXT[c[0]] = c[1]; });
   function specsText(sp) { return (Array.isArray(sp) ? sp : []).map(g => g.n + ': ' + (g.v || []).join(', ')).join('\n'); }
   function itemHtml(it) {
     return `
@@ -104,14 +109,15 @@
               ${it.pinned ? '<span class="tag tag-blue">置顶</span>' : ''}
             </div>
             <div style="font-size:12px;color:var(--sub);margin-top:3px;">
-              ${CAT_TXT[it.category] || ''} · 库存 ${it.stock == null ? '不显示' : it.stock} · 👁 ${it.views || 0} · ⭐ ${it.fav_count || 0}
-              ${Array.isArray(it.specs) && it.specs.length ? ' · 规格 ' + it.specs.length + ' 组' : ''}
+              ${CAT_TXT[it.category] || ''} · ${Array.isArray(it.variants) && it.variants.length ? '库存 ' + it.total_stock + '（' + it.variants.length + ' 个组合）' : '库存 ' + (it.stock == null ? '不显示' : it.stock)} · 👁 ${it.views || 0} · ⭐ ${it.fav_count || 0}
             </div>
+            ${it.cost_price ? `<div style="font-size:12px;margin-top:3px;color:#389E0D;font-weight:700;">进价 ${money(it.cost_price)} · 单件利润 ${money(it.price - it.cost_price)}</div>` : ''}
           </div>
         </div>
         <div class="adm-actions" style="margin-top:8px;">
           <button class="btn btn-primary btn-sm" style="width:auto;" data-edit="${it.id}">编辑</button>
-          <button class="btn btn-outline btn-sm" data-stock="${it.id}">改库存</button>
+          ${Array.isArray(it.variants) && it.variants.length ? '' : `<button class="btn btn-outline btn-sm" data-stock="${it.id}">改库存</button>`}
+          ${it.source_url ? `<a class="btn btn-outline btn-sm" style="text-decoration:none;" href="${esc(it.source_url)}" target="_blank" rel="noopener noreferrer">拼多多</a>` : ''}
           ${it.status === 'approved'
             ? `<button class="btn btn-outline btn-sm" data-set="rejected" data-id="${it.id}">下架</button>
                <button class="btn btn-outline btn-sm" data-pin="${it.pinned ? 0 : 1}" data-id="${it.id}">${it.pinned ? '取消置顶' : '置顶'}</button>`
@@ -126,7 +132,10 @@
     $('formView').classList.toggle('hidden', status !== 'form');
     $('settingsView').classList.toggle('hidden', status !== 'settings');
     $('bannerView').classList.toggle('hidden', status !== 'banners');
+    $('ordersView').classList.toggle('hidden', status !== 'orders');
+    $('lowStock').classList.add('hidden');
     if (status === 'banners') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadBanners(); }
+    if (status === 'orders') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadOrders(); }
     if (status === 'form') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return; }
     if (status === 'settings') { $('list').innerHTML = ''; $('itemTools').classList.add('hidden'); return loadSettings(); }
     const isItems = true;
@@ -183,6 +192,7 @@
     const { data, error } = await sb.rpc('admin_list', { p_status: status, p_q: $('searchQ').value.trim() });
     if (error) { $('list').innerHTML = '<div class="center-note">加载失败</div>'; return; }
     ['pending', 'approved', 'rejected', 'deleted'].forEach(s => { $('c_' + s).textContent = (data.counts && data.counts[s]) || 0; });
+    loadLow();
     itemMap = {}; data.items.forEach(x => { itemMap[x.id] = x; });
     $('list').innerHTML = data.items.length ? data.items.map(itemHtml).join('') : '<div class="center-note">没有商品</div>';
   }
@@ -316,7 +326,6 @@
 
 
   // ---------------- 发布 / 编辑商品 ----------------
-  const CAT_LIST = [['electronics', '📱 数码'], ['fashion', '👗 服饰'], ['sports', '⚽ 运动'], ['home', '🏠 家居'], ['books', '📚 图书'], ['kids', '🧸 母婴'], ['auto', '🚗 汽车'], ['other', '📦 其他']];
   $('fCat').innerHTML = CAT_LIST.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
 
   function renderFormPhotos() {
@@ -335,31 +344,107 @@
     $('formTitle').textContent = it ? '编辑商品' : '发布商品';
     $('fSave').textContent = it ? '保存修改' : '发布';
     $('fTitle').value = it ? it.title : '';
-    $('fCat').value = it ? it.category : 'other';
+    $('fCat').value = it && CAT_TXT[it.category] ? it.category : 'w_top';
     $('fPrice').value = it ? it.price : '';
     $('fOrig').value = it && it.orig_price ? it.orig_price : '';
     $('fStock').value = it && it.stock != null ? it.stock : '';
-    $('fSpecs').value = it ? specsText(it.specs) : '';
+    $('fCost').value = it && it.cost_price ? it.cost_price : '';
+    $('fUrl').value = it ? (it.source_url || '') : '';
+    formVars = it && Array.isArray(it.variants) ? it.variants.map(v => ({ c: v.c || '', s: v.s || '', stock: v.stock || 0, add: v.add || 0 })) : [];
+    $('fColors').value = [...new Set(formVars.map(v => v.c).filter(Boolean))].join(', ');
+    $('fSizes').value = [...new Set(formVars.map(v => v.s).filter(Boolean))].join(', ');
+    $('fInfo').value = it && Array.isArray(it.info) ? it.info.map(x => x.n + ': ' + x.v).join('\n') : '';
+    formSize = it ? (it.size_img || '') : '';
+    formDetail = it ? (it.detail_imgs || []).slice() : [];
+    renderVars(); renderSize(); renderDetail();
     $('fDesc').value = it ? (it.descr || '') : '';
     renderFormPhotos();
     setTab('form');
     window.scrollTo(0, 0);
   }
 
-  function parseSpecs(txt) {
+  const splitList = s => [...new Set(String(s || '').split(/[,，、\n]/).map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 20);
+  function parseInfo(txt) {
     const out = [];
-    txt.split('\n').forEach(line => {
+    String(txt || '').split('\n').forEach(line => {
       const m = line.match(/^\s*([^:：]+)[:：](.+)$/);
-      if (!m) return;
-      const v = m[2].split(/[,，、]/).map(x => x.trim()).filter(Boolean).slice(0, 20);
-      if (m[1].trim() && v.length) out.push({ n: m[1].trim().slice(0, 20), v: v.map(x => x.slice(0, 30)) });
+      if (m && m[1].trim() && m[2].trim()) out.push({ n: m[1].trim().slice(0, 20), v: m[2].trim().slice(0, 80) });
     });
-    return out.slice(0, 5);
+    return out.slice(0, 12);
   }
+  function renderVars() {
+    $('fVarWrap').classList.toggle('hidden', !formVars.length);
+    $('fStockWrap').classList.toggle('hidden', !!formVars.length);
+    $('fVarTable').innerHTML = formVars.length
+      ? '<div class="var-row head"><span>组合</span><span>库存</span><span>加价</span></div>' + formVars.map((v, i) => `
+        <div class="var-row"><span>${esc([v.c, v.s].filter(Boolean).join(' / ') || '默认')}</span>
+        <input type="number" inputmode="numeric" min="0" data-vstock="${i}" value="${v.stock}" />
+        <input type="number" inputmode="numeric" data-vadd="${i}" value="${v.add || ''}" placeholder="0" /></div>`).join('')
+      : '';
+  }
+  function genVars() {
+    const cs = splitList($('fColors').value), ss = splitList($('fSizes').value);
+    if (!cs.length && !ss.length) { formVars = []; return renderVars(); }
+    const old = {}; formVars.forEach(v => { old[v.c + '\u0001' + v.s] = v; });
+    const out = [];
+    (cs.length ? cs : ['']).forEach(c => (ss.length ? ss : ['']).forEach(s => {
+      const o = old[c + '\u0001' + s];
+      out.push({ c, s, stock: o ? o.stock : 0, add: o ? o.add : 0 });
+    }));
+    if (out.length > 120) return toast('组合太多（最多 120 个）');
+    formVars = out; renderVars();
+  }
+  $('fGen').addEventListener('click', genVars);
+  $('fSizeQuick').addEventListener('click', () => { $('fSizes').value = 'S, M, L, XL'; genVars(); });
+  $('fVarTable').addEventListener('input', e => {
+    const s = e.target.dataset.vstock, a = e.target.dataset.vadd;
+    if (s != null) formVars[+s].stock = Math.max(0, parseInt(e.target.value, 10) || 0);
+    if (a != null) formVars[+a].add = parseInt(e.target.value, 10) || 0;
+  });
+
+  function renderSize() {
+    $('fSizeBox').innerHTML = formSize ? `<img src="${esc(formSize)}" style="max-width:100%;max-height:180px;border-radius:8px;margin-bottom:8px;display:block;" alt="" />` : '';
+    $('fSizePick').textContent = formSize ? '更换图片' : '选择图片';
+    $('fSizeRm').classList.toggle('hidden', !formSize);
+  }
+  $('fSizePick').addEventListener('click', () => $('fSizeFile').click());
+  $('fSizeRm').addEventListener('click', () => { formSize = ''; renderSize(); });
+  $('fSizeFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    $('fSizePick').disabled = true; $('fSizePick').textContent = '上传中...';
+    try { formSize = await uploadPhoto(await compress(f)); } catch (err) { toast('上传失败'); }
+    $('fSizePick').disabled = false; renderSize();
+  });
+
+  function renderDetail() {
+    $('fDetail').innerHTML = formDetail.map((u, i) => `
+      <div style="position:relative;flex-shrink:0;"><img src="${esc(u)}" alt="" />
+        <button type="button" data-drm="${i}" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:none;background:#333;color:#fff;font-size:12px;">✕</button>
+        ${i > 0 ? `<button type="button" data-dup="${i}" style="position:absolute;left:4px;bottom:4px;border:none;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px;">← 前移</button>` : ''}
+      </div>`).join('');
+    $('fAddDetail').classList.toggle('hidden', formDetail.length >= 20);
+  }
+  $('fAddDetail').addEventListener('click', () => $('fDetailFile').click());
+  $('fDetailFile').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []).slice(0, 20 - formDetail.length);
+    e.target.value = '';
+    if (!files.length) return;
+    $('fAddDetail').disabled = true; $('fAddDetail').textContent = '上传中...';
+    let fail = 0;
+    for (const f of files) { try { formDetail.push(await uploadPhoto(await compress(f))); renderDetail(); } catch (err) { fail++; } }
+    $('fAddDetail').disabled = false; $('fAddDetail').textContent = '＋ 添加详情图';
+    if (fail) toast(fail + ' 张上传失败');
+  });
+  $('fDetail').addEventListener('click', e => {
+    const rm = e.target.closest('[data-drm]'), up = e.target.closest('[data-dup]');
+    if (rm) { formDetail.splice(+rm.dataset.drm, 1); renderDetail(); }
+    if (up) { const i = +up.dataset.dup; [formDetail[i - 1], formDetail[i]] = [formDetail[i], formDetail[i - 1]]; renderDetail(); }
+  });
 
   async function compress(file) {
     const bmp = await createImageBitmap(file);
-    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, 1280 / bmp.width, 4000 / bmp.height);
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
@@ -406,15 +491,16 @@
     if (!(price > 0)) return toast('请填写现价');
     if (orig != null && !(orig > 0)) return toast('原价不对');
     if (stock != null && !(stock >= 0)) return toast('库存不对');
-    const specs = parseSpecs($('fSpecs').value);
-    const args = {
-      p_title: $('fTitle').value.trim(), p_price: price, p_orig: orig, p_stock: stock,
-      p_specs: specs.length ? specs : null, p_category: $('fCat').value, p_descr: $('fDesc').value.trim(), p_photos: formPhotos
+    const cost = $('fCost').value.trim() === '' ? null : parseInt($('fCost').value, 10);
+    if (cost != null && !(cost >= 0)) return toast('进价不对');
+    if (formVars.length === 0 && (splitList($('fColors').value).length || splitList($('fSizes').value).length)) genVars();
+    const payload = {
+      title: $('fTitle').value.trim(), price, orig, stock: formVars.length ? null : stock, cost,
+      url: $('fUrl').value.trim(), category: $('fCat').value, descr: $('fDesc').value.trim(), photos: formPhotos,
+      variants: formVars, info: parseInfo($('fInfo').value), size_img: formSize || null, detail_imgs: formDetail
     };
     const btn = $('fSave'); btn.disabled = true;
-    const { data, error } = editing
-      ? await sb.rpc('admin_update_item', Object.assign({ p_item: editing }, args))
-      : await sb.rpc('admin_create_item', args);
+    const { data, error } = await sb.rpc('admin_save_item', { p_item: editing, p_data: payload });
     btn.disabled = false;
     if (error || !data || data.error) return toast('保存失败，请检查填写内容');
     if (data.removed && data.removed.length) { try { await deletePhotos(data.removed); } catch (e) {} }
@@ -422,6 +508,90 @@
     setTab('approved');
   });
 
+
+  // ---------------- 低库存 ----------------
+  async function loadLow() {
+    const { data } = await sb.rpc('admin_low_stock');
+    const box = $('lowStock');
+    if (!data || !data.length) return box.classList.add('hidden');
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="panel-title">⚠ 快卖完了（' + data.length + '）</div>' + data.map(x => `
+      <div class="low-row">${esc(x.title)}${x.c || x.s ? ' · ' + esc([x.c, x.s].filter(Boolean).join(' / ')) : ''} —
+      <b style="color:${x.stock === 0 ? '#CF1322' : '#D46B08'};">${x.stock === 0 ? '已售罄' : '剩 ' + x.stock}</b></div>`).join('');
+  }
+
+  // ---------------- 订单 ----------------
+  const ORDER_ST = { new: '待付款', paid: '已付款', shipped: '已发货', done: '已完成', refund: '已退款', cancel: '已取消' };
+  let oItems = [];
+  function oFillVariants() {
+    const it = oItems.find(x => x.id === $('oItem').value);
+    const vs = it && Array.isArray(it.variants) ? it.variants : [];
+    const cs = [...new Set(vs.map(v => v.c || '').filter(Boolean))], ss = [...new Set(vs.map(v => v.s || '').filter(Boolean))];
+    $('oColor').innerHTML = cs.length ? cs.map(c => `<option>${esc(c)}</option>`).join('') : '<option value="">—</option>';
+    $('oSize').innerHTML = ss.length ? ss.map(s => `<option>${esc(s)}</option>`).join('') : '<option value="">—</option>';
+    oFillPrice();
+  }
+  function oFillPrice() {
+    const it = oItems.find(x => x.id === $('oItem').value);
+    if (!it) return;
+    const c = $('oColor').value, s = $('oSize').value;
+    const v = (it.variants || []).find(x => (x.c || '') === c && (x.s || '') === s);
+    $('oPrice').value = it.price + (v ? Number(v.add) || 0 : 0);
+  }
+  $('oItem').addEventListener('change', oFillVariants);
+  $('oColor').addEventListener('change', oFillPrice);
+  $('oSize').addEventListener('change', oFillPrice);
+  $('oFilter').addEventListener('change', loadOrders);
+
+  async function loadOrders() {
+    const [its, os] = await Promise.all([sb.rpc('admin_list', { p_status: 'approved', p_q: '' }), sb.rpc('admin_orders', { p_status: $('oFilter').value })]);
+    const keep = $('oItem').value;
+    oItems = (its.data && its.data.items) || [];
+    $('oItem').innerHTML = oItems.map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('') || '<option value="">（还没有上架商品）</option>';
+    if (keep && oItems.some(x => x.id === keep)) $('oItem').value = keep;
+    oFillVariants();
+    const rows = os.data || [];
+    $('oList').innerHTML = rows.length ? rows.map(o => {
+      const profit = o.unit_cost != null ? o.qty * (o.unit_price - o.unit_cost) : null;
+      const dead = o.status === 'refund' || o.status === 'cancel';
+      return `<div class="adm-item" style="${dead ? 'opacity:.6;' : ''}">
+        <div style="font-size:14px;font-weight:800;">${esc(o.item_title)} <span class="o-st">${ORDER_ST[o.status]}</span></div>
+        <div style="font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.6;">
+          ${[o.color, o.size].filter(Boolean).map(esc).join(' / ')} × ${o.qty} · ${money(o.unit_price)}${profit != null ? ' · 利润 ' + money(profit) : ''}<br>
+          ${esc(o.customer || '')} ${o.phone ? '· ' + esc(o.phone) : ''} ${o.address ? '<br>📍 ' + esc(o.address) : ''} ${o.note ? '<br>📝 ' + esc(o.note) : ''}<br>
+          ${fmt(o.created_at)}
+        </div>
+        <div class="adm-actions" style="margin-top:8px;">
+          ${Object.keys(ORDER_ST).filter(k => k !== o.status).map(k => `<button class="btn ${k === 'cancel' || k === 'refund' ? 'btn-danger' : 'btn-outline'} btn-sm" data-ost="${k}" data-oid="${o.id}">${ORDER_ST[k]}</button>`).join('')}
+        </div>
+      </div>`;
+    }).join('') : '<div class="center-note">还没有订单</div>';
+  }
+  $('oList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ost]');
+    if (!b) return;
+    if ((b.dataset.ost === 'cancel' || b.dataset.ost === 'refund') && !(await askConfirm('改为「' + ORDER_ST[b.dataset.ost] + '」？库存会自动加回'))) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc('admin_set_order_status', { p_id: b.dataset.oid, p_status: b.dataset.ost });
+    if (error || !data || data.error) { b.disabled = false; return toast(data && data.error === 'NO_STOCK' ? '库存不够，不能恢复这个订单' : '操作失败'); }
+    loadOrders(); loadStats();
+  });
+  $('oSave').addEventListener('click', async () => {
+    const id = $('oItem').value, qty = parseInt($('oQty').value, 10), pr = parseInt($('oPrice').value, 10);
+    if (!id) return toast('请选择商品');
+    if (!(qty >= 1)) return toast('数量不对');
+    if (!(pr >= 0)) return toast('请填写成交单价');
+    const btn = $('oSave'); btn.disabled = true;
+    const { data, error } = await sb.rpc('admin_create_order', {
+      p_item: id, p_color: $('oColor').value, p_size: $('oSize').value, p_qty: qty, p_price: pr,
+      p_customer: $('oName').value, p_phone: $('oPhone').value, p_address: $('oAddr').value, p_note: $('oNote').value
+    });
+    btn.disabled = false;
+    if (error || !data || data.error) return toast(data && data.error === 'NO_STOCK' ? '这个款库存不够' : '保存失败');
+    ['oName', 'oPhone', 'oAddr', 'oNote'].forEach(k => { $(k).value = ''; }); $('oQty').value = 1;
+    toast('已记录，库存已扣减');
+    loadOrders(); loadStats();
+  });
 
   // ---------------- 首页横幅 ----------------
   let bEdit = null;   // 正在编辑的横幅
