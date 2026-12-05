@@ -60,6 +60,7 @@ window.I18N = {
     followBtn: '＋ Жазылу', followingBtn: '✓ Жазылдыңыз', followersN: '{n} жазылушы', followTitle: 'Мен жазылғандар', myFans: 'Маған жазылған: {n}', noFollow: 'Әзірге ешкімге жазылмадыңыз', sellerItemsTitle: 'Сатылымдағы тауарлар', noSellerItems: 'Тауар жоқ', itemsN: '{n} тауар',
     waBuy: 'WhatsApp арқылы сатып алу', waHello: 'Сәлеметсіз бе! Мына тауарға қызығамын:', waMissing: 'WhatsApp нөмірі әлі орнатылмаған', soldOut: 'Сатылып қойды', stockLeft: 'Қалғаны: {n}', inStock: 'Қоймада: {n}', pickSpec: 'Таңдаңыз: {n}', shopTip: 'WhatsApp арқылы тапсырыс беріңіз, тез жауап береміз.', shopContact: 'Байланыс', waChat: 'WhatsApp-та жазу',
     secRec: 'Ұсынамыз', secSale: 'Жеңілдіктер', secNew: 'Жаңа түскендер', secAll: 'Барлық тауарлар', faqTitle: 'Жиі қойылатын сұрақтар', noticeTitle: 'Дүкен хабарламасы', hoursLabel: 'Жұмыс уақыты',
+    colorLabel: 'Түсі', sizeLabel: 'Өлшемі', sizeChart: 'Өлшем кестесі', infoTitle: 'Тауар туралы', detailTitle: 'Толық сипаттама',
     installBtn: 'Экранға орнату', installed: '✓ Экранға орнатылды', installHintAndroid: 'Браузер мәзірі ⋮ → «Басты экранға қосу» басыңыз.', installHintIos: 'Safari: «Бөлісу» ⬆ → «Басты экранға қосу».',
     deleted: 'Жойылды',
     sentReqs: 'Мен жіберген сұраныстар',
@@ -201,6 +202,7 @@ window.I18N = {
     followBtn: '＋ Подписаться', followingBtn: '✓ Вы подписаны', followersN: '{n} подписчиков', followTitle: 'Мои подписки', myFans: 'Подписаны на меня: {n}', noFollow: 'Вы пока ни на кого не подписаны', sellerItemsTitle: 'Товары продавца', noSellerItems: 'Нет товаров', itemsN: '{n} объявл.',
     waBuy: 'Купить в WhatsApp', waHello: 'Здравствуйте! Меня интересует товар:', waMissing: 'Номер WhatsApp ещё не указан', soldOut: 'Распродано', stockLeft: 'Осталось: {n}', inStock: 'В наличии: {n}', pickSpec: 'Выберите: {n}', shopTip: 'Заказ через WhatsApp — быстро ответим.', shopContact: 'Связаться с нами', waChat: 'Написать в WhatsApp',
     secRec: 'Рекомендуем', secSale: 'Скидки', secNew: 'Новинки', secAll: 'Все товары', faqTitle: 'Частые вопросы', noticeTitle: 'Объявление магазина', hoursLabel: 'Время работы',
+    colorLabel: 'Цвет', sizeLabel: 'Размер', sizeChart: 'Таблица размеров', infoTitle: 'О товаре', detailTitle: 'Подробности',
     installBtn: 'Установить на экран', installed: '✓ Установлено на экран', installHintAndroid: 'Меню браузера ⋮ → «Добавить на главный экран».', installHintIos: 'Safari: «Поделиться» ⬆ → «На экран «Домой»».',
     deleted: 'Удалено',
     sentReqs: 'Мои запросы',
@@ -342,6 +344,7 @@ window.I18N = {
     followBtn: '＋ 关注', followingBtn: '✓ 已关注', followersN: '{n} 人关注', followTitle: '我关注的人', myFans: '关注我的：{n}', noFollow: '还没有关注任何人', sellerItemsTitle: '在售商品', noSellerItems: '暂无在售商品', itemsN: '{n} 件在售',
     waBuy: 'WhatsApp 联系购买', waHello: '你好，我想购买：', waMissing: '店铺还没有设置 WhatsApp 号码', soldOut: '已售罄', stockLeft: '仅剩 {n} 件', inStock: '库存 {n} 件', pickSpec: '请选择：{n}', shopTip: '通过 WhatsApp 下单，我们会尽快回复。', shopContact: '联系店铺', waChat: '打开 WhatsApp 对话',
     secRec: '推荐', secSale: '特价', secNew: '新品上架', secAll: '全部商品', faqTitle: '常见问题', noticeTitle: '店铺公告', hoursLabel: '营业时间',
+    colorLabel: '颜色', sizeLabel: '尺码', sizeChart: '尺码表', infoTitle: '商品信息', detailTitle: '商品详情',
     installBtn: '安装到屏幕', installed: '✓ 已安装到屏幕', installHintAndroid: '点浏览器菜单 ⋮ →「添加到主屏幕」。', installHintIos: 'Safari：点底部「分享」⬆ →「添加到主屏幕」。',
     deleted: '已删除',
     sentReqs: '我发出的留号请求',
@@ -469,14 +472,14 @@ window.CITIES = [
 
 // 分类：[代码, 图标, 哈语, 俄语, 中文]
 window.CATS = [
-  ['electronics', '📱', 'Электроника',   'Электроника',     '数码家电'],
-  ['fashion',     '👕', 'Киім-кешек',    'Одежда и обувь',  '服饰鞋包'],
-  ['sports',      '🚴', 'Спорт',         'Спорт и отдых',   '运动户外'],
-  ['home',        '🛋️', 'Үй мүлкі',      'Дом и мебель',    '家居家具'],
-  ['books',       '📚', 'Кітап, хобби',  'Книги и хобби',   '图书文娱'],
-  ['kids',        '🧸', 'Балаларға',     'Детям',           '母婴玩具'],
-  ['auto',        '🚗', 'Авто',          'Авто и запчасти', '汽车配件'],
-  ['other',       '📦', 'Басқа',         'Другое',          '其他']
+  ['w_coat',  '🧥', 'Сырт киім',      'Верхняя одежда',   '外套'],
+  ['w_top',   '👚', 'Блузка, топ',    'Блузки и топы',    '上衣'],
+  ['w_dress', '👗', 'Көйлек, юбка',   'Платья и юбки',    '裙装'],
+  ['w_pants', '👖', 'Шалбар',         'Брюки и джинсы',   '裤装'],
+  ['w_shoes', '👠', 'Аяқ киім',       'Обувь',            '鞋靴'],
+  ['w_bag',   '👜', 'Сөмке',          'Сумки',            '包包'],
+  ['w_acc',   '🧣', 'Аксессуарлар',   'Аксессуары',       '配饰'],
+  ['w_home',  '🩱', 'Іш киім, үй',    'Бельё и домашнее', '内衣家居']
 ];
 
 // 首页热门搜索词
