@@ -12,14 +12,14 @@
       } catch (e) {}
     })();
   </script>
-  <meta name="theme-color" content="#FF5A36" />
-  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#C4756A" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>RE-LOOP</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205c" />
+  <title>VELA</title>
+  <link rel="stylesheet" href="css/style.css?v=20261205d" />
   <style>/* 保底：即使样式文件是旧缓存，详情页也不会掉到页面下方 */.detail-page{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#F6F7F9}.detail-page.show{display:flex}.seller-page{z-index:110}.detail-scroll{flex:1;overflow-y:auto}</style>
 </head>
 <body>
@@ -36,7 +36,7 @@
 
   <div id="appShell" class="app-wrapper">
     <header class="topbar">
-      <div class="brand"><span class="logo">♻️</span><span class="brand-txt">RE-LOOP<small data-i18n="brandSub"></small></span></div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="44" height="44"><span class="brand-txt">VELA<small data-i18n="brandSub"></small></span></div>
     </header>
 
     <div id="toast" class="toast"></div>
@@ -46,7 +46,7 @@
     <!-- 闲置广场 -->
     <main id="view-market" class="container hidden">
       <div class="search-box">
-        <span class="search-ico">🔍</span>
+        <span class="search-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span>
         <input type="search" id="searchInput" data-i18n-ph="searchPh" />
         <select id="cityFilter"></select>
       </div>
@@ -177,13 +177,13 @@
     </main>
 
     <nav class="tabbar" style="grid-template-columns:repeat(4,1fr);">
-      <div class="tab-item active" data-tab="market"><span class="tab-icon">🏠</span><span data-i18n="tabMarket"></span></div>
-      <div class="tab-item" data-tab="fav"><span class="tab-icon">⭐</span><span data-i18n="tabFav"></span></div>
+      <div class="tab-item active" data-tab="market"><span class="tab-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></span><span data-i18n="tabMarket"></span></div>
+      <div class="tab-item" data-tab="fav"><span class="tab-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-8-4.7-8-10.6A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8 2.3c0 5.9-8 10.6-8 10.6z"/></svg></span><span data-i18n="tabFav"></span></div>
       <div class="tab-item" data-tab="msgs">
-        <span class="tab-icon">💬</span><span data-i18n="tabMsgs"></span>
+        <span class="tab-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.4"/></svg></span><span data-i18n="tabMsgs"></span>
         <span id="reqBadge" class="tab-dot hidden">0</span>
       </div>
-      <div class="tab-item" data-tab="mine"><span class="tab-icon">👤</span><span data-i18n="tabMine"></span></div>
+      <div class="tab-item" data-tab="mine"><span class="tab-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><span data-i18n="tabMine"></span></div>
     </nav>
   </div>
 
@@ -286,9 +286,9 @@
     </div>
   </div>
 
-  <script src="js/dialog.js?v=20261205c"></script>
-  <script src="js/config.js?v=20261205c"></script>
-  <script src="js/i18n.js?v=20261205c"></script>
-  <script src="js/app.js?v=20261205c"></script>
+  <script src="js/dialog.js?v=20261205d"></script>
+  <script src="js/config.js?v=20261205d"></script>
+  <script src="js/i18n.js?v=20261205d"></script>
+  <script src="js/app.js?v=20261205d"></script>
 </body>
 </html>
