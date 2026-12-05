@@ -17,6 +17,7 @@
     category: '',
     sort: 'new',
     favIds: new Set(),
+    chatUnread: 0, chatLast: 0, chatMsgs: [], chatCtx: null, orders: [], clockOff: 0, order: null,
     favItems: [],
     market: [],
     marketOffset: 0,
@@ -502,6 +503,7 @@
     ['market', 'fav', 'publish', 'msgs', 'mine'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== tab));
     window.scrollTo({ top: 0 });
     if (tab === 'mine' || tab === 'msgs') refreshMineData();
+    if (tab === 'msgs') loadOrders();
     if (tab === 'fav') refreshFavs();
   }
 
@@ -581,6 +583,8 @@
     const on = state.detailOpen && state.favIds.has(state.detailOpen);
     $('detailFav').textContent = on ? '♥' : '♡';
     $('detailFav').classList.toggle('on', !!on);
+    const bf = $('barFav');
+    if (bf) { bf.classList.toggle('on', !!on); const sv = bf.querySelector('svg'); if (sv) sv.setAttribute('fill', on ? 'currentColor' : 'none'); const sm = bf.querySelector('small'); if (sm) sm.textContent = t(on ? 'favedBtn' : 'favBtn'); }
   }
 
   async function toggleFav() {
@@ -651,9 +655,11 @@
     const info = (Array.isArray(it.info) ? it.info : []).filter(x => x && x.n && x.v);
     const stockTxt = it.stock == null ? '' : (sold ? t('soldOut') : (it.stock <= 10 ? t('stockLeft', { n: it.stock }) : t('inStock', { n: it.stock })));
     const disc = it.orig_price && it.orig_price > it.price ? Math.round((1 - it.price / it.orig_price) * 100) : 0;
-    const bar = sold
-      ? `<button type="button" class="btn bar-main bar-wait" disabled>${esc(t('soldOut'))}</button>`
-      : `<button type="button" class="btn btn-wa bar-main" data-act="wa" data-id="${esc(it.id)}">${esc(t('waBuy'))}</button>`;
+    const bar = `<button type="button" class="bar-ico" id="barFav" data-act="barfav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-8-4.7-8-10.6A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8 2.3c0 5.9-8 10.6-8 10.6z"/></svg><small>${esc(t('favBtn'))}</small></button>
+      <button type="button" class="bar-ico" data-act="cs"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.4"/></svg><small>${esc(t('csBtn'))}</small></button>
+      ${sold
+        ? `<button type="button" class="btn bar-main bar-wait" disabled>${esc(t('soldOut'))}</button>`
+        : `<button type="button" class="btn btn-primary bar-main" data-act="order" data-id="${esc(it.id)}">${esc(t('orderBtn'))}</button>`}`;
 
     const gallery = photos.length
       ? `<div class="d-gallery" id="dGallery">${photos.map(src => `<img src="${esc(src)}" alt="" />`).join('')}</div>
@@ -689,6 +695,7 @@
       </div>
       <div id="dSimilar"></div>`;
     $('detailBar').innerHTML = bar;
+    updateFavBtn();
     refreshVariantUI();
     const lg = $('dLong');
     if (lg) lg.addEventListener('click', e => {
@@ -1157,7 +1164,9 @@
     setBadge(unanswered);
   }
 
-  function setBadge(n) {
+  function setBadge() {
+    const n = state.chatUnread || 0;
+    $('chatDot').textContent = n; $('chatDot').classList.toggle('hidden', !n);
     const b = $('reqBadge');
     b.textContent = n;
     b.classList.toggle('hidden', !n);
@@ -1309,6 +1318,7 @@
       if (card) openItemDetail(card.dataset.item);
     });
     window.addEventListener('popstate', () => {
+      if ($('chatPage').classList.contains('show')) return closeChat(true);
       if ($('sellerPage').classList.contains('show')) closeSeller(true);
       else closeDetail(true);
     });
@@ -1342,8 +1352,10 @@
         document.querySelectorAll('#dSpecs [data-spec="' + gi + '"]').forEach(c => c.classList.toggle('selected', c === sp));
         return;
       }
-      const wa = e.target.closest('[data-act="wa"]');
-      if (wa) return buyViaWhatsApp(wa.dataset.id);
+      if (e.target.closest('[data-act="barfav"]')) return toggleFav();
+      if (e.target.closest('[data-act="cs"]')) return openChat(state.selItem);
+      const od = e.target.closest('[data-act="order"]');
+      if (od) return openOrder(od.dataset.id);
       const chip = e.target.closest('[data-preset]');
       if (chip) {
         document.querySelectorAll('#itemModalBody .preset-chip').forEach(c => c.classList.remove('selected'));
@@ -1394,8 +1406,277 @@
       });
     });
 
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollUnread(); });
-    setInterval(pollUnread, 45000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollChatUnread(); });
+    setInterval(pollChatUnread, 10000);
+    bindShop();
+  }
+
+
+  // ================= 下单 + 客服聊天 =================
+  const SYS_ST = ['new', 'paid', 'shipped', 'done', 'refund', 'cancel'];
+  let actx = null;
+  function unlockAudio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  function ding() {
+    try {
+      unlockAudio(); if (!actx) return;
+      [[880, 0], [1175, 0.13]].forEach(([f, d]) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + d;
+        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        o.start(t0); o.stop(t0 + 0.28);
+      });
+      if (navigator.vibrate) navigator.vibrate(80);
+    } catch (e) {}
+  }
+  function syncClock(res) { if (res && res.now) state.clockOff = Date.parse(res.now) - Date.now(); }
+  function leftMs(iso) { return Date.parse(iso) - (Date.now() + state.clockOff); }
+  function fmtLeft(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function stLabel(s) { return t('st_' + s); }
+  function hhmm(iso) { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function specLine(o) { return [o.color, o.size].filter(Boolean).join(' / '); }
+
+  // ---- 下单 ----
+  function openOrder(id) {
+    const it = state.selItem;
+    if (!it || it.id !== id) return;
+    const vars = Array.isArray(it.variants) ? it.variants : [];
+    let unit = it.price, c = '', s = '';
+    if (vars.length) {
+      const hasC = vars.some(v => v.c), hasS = vars.some(v => v.s);
+      if (hasC && !state.sel.c) return toast(t('pickSpec', { n: t('colorLabel') }));
+      if (hasS && !state.sel.s) return toast(t('pickSpec', { n: t('sizeLabel') }));
+      const v = variantOf(it, state.sel.c, state.sel.s);
+      if (!v || !(v.stock > 0)) return toast(t('soldOut'));
+      unit = it.price + (Number(v.add) || 0); c = state.sel.c; s = state.sel.s;
+    }
+    const ph = safeImg((it.photos || [])[0]);
+    state.order = { item: it, c, s, unit };
+    $('orderSum').innerHTML = `${ph ? `<img src="${esc(ph)}" alt="" />` : ''}<div><b>${esc(it.title)}</b><span>${esc([c, s].filter(Boolean).join(' / '))}</span><em>${price(unit)}</em></div>`;
+    let ct = {}; try { ct = JSON.parse(lsGet('vela_contact') || '{}'); } catch (e) {}
+    $('oName').value = ct.name || ''; $('oPhone').value = ct.phone || '+7 '; $('oAddr').value = ct.addr || ''; $('oNote').value = '';
+    $('oQty').value = '1'; updateOrderTotal();
+    showModal('orderModal');
+  }
+  function updateOrderTotal() {
+    if (state.order) $('oTotal').textContent = price(state.order.unit * Number($('oQty').value || 1));
+  }
+  async function submitOrder() {
+    const o = state.order; if (!o) return;
+    const name = $('oName').value.trim(), phone = $('oPhone').value.trim(), addr = $('oAddr').value.trim();
+    if (name.length < 2 || !/^[+0-9 ()-]{7,20}$/.test(phone) || addr.length < 5) return toast(t('orderFillAll'));
+    const btn = $('orderSubmit'); btn.disabled = true;
+    try {
+      const res = await rpc('create_order', authParams({
+        p_item: o.item.id, p_color: o.c, p_size: o.s, p_qty: Number($('oQty').value || 1),
+        p_name: name, p_phone: phone, p_address: addr, p_note: $('oNote').value.trim()
+      }));
+      if (res.error === 'NO_STOCK') { toast(t('noStock')); openItemDetail(o.item.id, true); return hideModal('orderModal'); }
+      if (res.error === 'LIMIT') return toast(t('orderLimit'));
+      if (res.error === 'NOT_FOUND') { hideModal('orderModal'); closeDetail(); return loadMarket(true); }
+      if (res.error === 'BAD_INPUT') return toast(t('orderFillAll'));
+      if (handleErr(res)) return;
+      syncClock(res);
+      lsSet('vela_contact', JSON.stringify({ name, phone, addr }));
+      hideModal('orderModal');
+      toast(t('orderOk'));
+      closeDetail();
+      switchTab('msgs');
+      loadMarket(true);
+    } catch (e) { toast(t('netError')); }
+    finally { btn.disabled = false; }
+  }
+
+  // ---- 我的订单 ----
+  async function loadOrders() {
+    if (!state.cred) return;
+    try {
+      const res = await rpc('my_orders', authParams());
+      if (res.error) return;
+      syncClock(res);
+      state.orders = res.orders || [];
+      renderOrders();
+    } catch (e) {}
+  }
+  function renderOrders() {
+    const box = $('ordersBox');
+    if (!state.orders.length) { box.innerHTML = `<p class="o-empty">${esc(t('noOrders'))}</p>`; return; }
+    box.innerHTML = state.orders.map(o => {
+      const ph = safeImg(o.photo), isNew = o.status === 'new';
+      return `<div class="o-card" data-oc="${o.id}">
+        ${ph ? `<img src="${esc(ph)}" alt="" />` : '<div class="o-ph">👗</div>'}
+        <div class="o-info"><b>${esc(o.item_title)}</b>
+          <span>${esc(specLine(o))} × ${o.qty}</span>
+          <em>${price(o.unit_price * o.qty)}</em>
+          ${isNew ? `<span class="o-cd">${esc(t('payWithin'))} <b data-exp="${esc(o.expires_at)}">--:--</b></span>` : ''}
+        </div>
+        <div class="o-side"><span class="o-st st-${o.status}">${esc(stLabel(o.status))}</span>
+          ${isNew ? `<button type="button" class="o-cancel" data-ocancel="${o.id}">${esc(t('cancelOrder'))}</button>` : ''}</div>
+      </div>`;
+    }).join('');
+    tickCountdown();
+  }
+  let cdRefresh = 0;
+  function tickCountdown() {
+    let expired = false;
+    document.querySelectorAll('[data-exp]').forEach(el => {
+      const ms = leftMs(el.dataset.exp);
+      el.textContent = fmtLeft(ms);
+      if (ms <= 0) expired = true;
+    });
+    if (expired && Date.now() - cdRefresh > 4000) {
+      cdRefresh = Date.now();
+      loadOrders();
+      if ($('chatPage').classList.contains('show')) pollChat(true);
+    }
+  }
+  async function cancelOrder(id) {
+    if (!(await askConfirm(t('cancelConfirm'), DLG[state.lang].ok, t('dlgCancel')))) return;
+    try {
+      const res = await rpc('cancel_my_order', authParams({ p_order: id }));
+      if (handleErr(res)) return;
+      loadOrders();
+    } catch (e) { toast(t('netError')); }
+  }
+
+  // ---- 聊天 ----
+  function sysText(m) {
+    const b = m.body || '';
+    if (b === 'expired') return t('sysExpired');
+    if (b === 'buyer_cancel') return t('sysCancel');
+    if (b.indexOf('status:') === 0) return t('sysStatus', { s: stLabel(b.slice(7)) });
+    return b;
+  }
+  function orderCardHtml(o) {
+    const ph = safeImg(o.photo), isNew = o.status === 'new';
+    return `<div class="c-order"><div class="c-order-top">${ph ? `<img src="${esc(ph)}" alt="" />` : ''}<div><b>${esc(o.item_title)}</b>
+      <span>${esc(specLine(o))} × ${o.qty} · ${price(o.unit_price * o.qty)}</span>
+      <span class="o-st st-${o.status}">${esc(stLabel(o.status))}</span></div></div>
+      ${isNew ? `<div class="c-cd">${esc(t('payWithin'))} <b data-exp="${esc(o.expires_at)}">--:--</b></div>` : ''}
+      <div class="c-addr">${esc(o.customer || '')} · ${esc(o.phone || '')}<br>${esc(o.address || '')}</div></div>`;
+  }
+  function msgHtml(m) {
+    if (m.kind === 'sys') return `<div class="c-sys">${esc(sysText(m))}</div>`;
+    if (m.kind === 'order' && m.order) return `<div class="c-row me">${orderCardHtml(m.order)}<i>${hhmm(m.created_at)}</i></div>`;
+    const it = m.item, ph = it && safeImg(it.photo);
+    return `<div class="c-row ${m.from_shop ? 'shop' : 'me'}">
+      ${it ? `<div class="c-item" data-item="${esc(it.id)}">${ph ? `<img src="${esc(ph)}" alt="" />` : ''}<div><b>${esc(it.title)}</b><span>${price(it.price)}</span></div></div>` : ''}
+      ${m.body ? `<div class="c-bub">${esc(m.body)}</div>` : ''}<i>${hhmm(m.created_at)}</i></div>`;
+  }
+  function renderChat(stick) {
+    const box = $('chatBody');
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = state.chatMsgs.length ? state.chatMsgs.map(msgHtml).join('') : `<div class="c-sys">${esc(t('chatEmpty'))}</div>`;
+    tickCountdown();
+    if (stick || nearBottom) box.scrollTop = box.scrollHeight;
+  }
+  function renderCtx() {
+    const c = state.chatCtx, box = $('chatCtx');
+    box.classList.toggle('hidden', !c);
+    if (!c) return;
+    const ph = safeImg((c.photos || [])[0]);
+    box.innerHTML = `${ph ? `<img src="${esc(ph)}" alt="" />` : ''}<div><small>${esc(t('consulting'))}</small><b>${esc(c.title)}</b></div><button type="button" id="chatCtxX">✕</button>`;
+  }
+  async function openChat(item) {
+    if (!state.cred) return;
+    state.chatCtx = item || null; renderCtx();
+    $('chatSub').textContent = state.shop.hours ? '🕒 ' + state.shop.hours : '';
+    $('chatPage').classList.add('show');
+    try { history.pushState({ chat: 1 }, ''); state.chatPushed = true; } catch (e) {}
+    state.chatMsgs = []; state.chatLast = 0; renderChat(true);
+    unlockAudio();
+    await pollChat(true);
+    $('chatBody').scrollTop = $('chatBody').scrollHeight;
+    clearInterval(state.chatTimer);
+    state.chatTimer = setInterval(() => { if (!document.hidden) pollChat(); }, 3000);
+  }
+  function closeChat(viaBack) {
+    if (!$('chatPage').classList.contains('show')) return;
+    $('chatPage').classList.remove('show');
+    clearInterval(state.chatTimer);
+    if (!viaBack && state.chatPushed) { state.chatPushed = false; try { history.back(); } catch (e) {} }
+    else state.chatPushed = false;
+    state.chatUnread = 0; setBadge(); loadOrders();
+  }
+  let chatBusy = false;
+  async function pollChat(first) {
+    if (chatBusy || !state.cred) return;
+    chatBusy = true;
+    try {
+      const res = await rpc('my_messages', authParams({ p_after: state.chatLast, p_mark: true }));
+      if (res.error) return;
+      syncClock(res);
+      const fresh = res.msgs || [];
+      if (fresh.length) {
+        state.chatMsgs = state.chatMsgs.concat(fresh);
+        state.chatLast = fresh[fresh.length - 1].id;
+        renderChat(first || fresh.some(m => !m.from_shop));
+        if (!first && fresh.some(m => m.from_shop)) ding();
+      } else if (first) renderChat(true);
+      // 状态变化后订单卡片需要刷新：重新取最近的订单消息
+      if (!first && fresh.some(m => m.kind === 'sys')) refreshOrderCards();
+    } catch (e) {} finally { chatBusy = false; }
+  }
+  async function refreshOrderCards() {
+    try {
+      const res = await rpc('my_messages', authParams({ p_after: 0, p_mark: false }));
+      if (res.error) return;
+      state.chatMsgs = res.msgs || [];
+      renderChat(false);
+    } catch (e) {}
+  }
+  async function sendChat() {
+    const inp = $('chatInput'), body = inp.value.trim();
+    if (!body) return;
+    const btn = $('chatSend'); btn.disabled = true;
+    try {
+      const res = await rpc('send_message', authParams({ p_body: body, p_item: state.chatCtx ? state.chatCtx.id : null }));
+      if (res.error === 'RATE') return toast(t('rateLimit'));
+      if (handleErr(res)) return;
+      inp.value = ''; inp.style.height = ''; state.chatCtx = null; renderCtx();
+      await pollChat(true);
+    } catch (e) { toast(t('netError')); }
+    finally { btn.disabled = false; }
+  }
+  async function pollChatUnread() {
+    if (!state.cred || document.hidden || $('chatPage').classList.contains('show')) return;
+    try {
+      const res = await rpc('chat_unread', authParams());
+      if (res.error) return;
+      if (res.count > state.chatUnread) {
+        ding(); toast(t('newMsg'));
+        if (state.tab === 'msgs') loadOrders();
+      }
+      state.chatUnread = res.count; setBadge();
+    } catch (e) {}
+  }
+  function bindShop() {
+    document.addEventListener('pointerdown', unlockAudio);
+    setInterval(tickCountdown, 1000);
+    $('oQty').addEventListener('change', updateOrderTotal);
+    $('orderSubmit').addEventListener('click', submitOrder);
+    $('openChatBtn').addEventListener('click', () => openChat(null));
+    $('chatBack').addEventListener('click', () => closeChat());
+    $('chatSend').addEventListener('click', sendChat);
+    $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+    $('chatInput').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(110, e.target.scrollHeight) + 'px'; });
+    $('chatCtx').addEventListener('click', e => { if (e.target.id === 'chatCtxX') { state.chatCtx = null; renderCtx(); } });
+    $('chatBody').addEventListener('click', e => {
+      const it = e.target.closest('[data-item]');
+      if (it) openItemDetail(it.dataset.item);
+    });
+    $('ordersBox').addEventListener('click', e => {
+      const c = e.target.closest('[data-ocancel]');
+      if (c) return cancelOrder(c.dataset.ocancel);
+      if (e.target.closest('[data-oc]')) openChat(null);
+    });
   }
 
   // ---------------- 启动 ----------------
@@ -1424,6 +1705,8 @@
     await loadShop();
     refreshMineData();
     refreshFavs();
+    rpc('tick').catch(() => {});
+    pollChatUnread();
     openFromLink();
   }
 
