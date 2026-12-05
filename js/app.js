@@ -22,7 +22,7 @@
     marketOffset: 0,
     marketDone: false,
     marketSeq: 0,
-    shop: { name: 'RE-LOOP', whatsapp: '', hot: '', hours: '', notice: '', faq: '' },
+    shop: { name: 'VELA', whatsapp: '', hot: '', hours: '', notice: '', faq: '' },
     home: { banners: [], cats: null, new: [], sale: [], rec: [] },
     specSel: {},
     sel: { c: '', s: '' },
@@ -814,7 +814,7 @@
     try {
       const s = await rpc('shop_info');
       if (s && !s.error) {
-        state.shop = { name: s.name || 'RE-LOOP', whatsapp: s.whatsapp || '', hot: s.hot || '', hours: s.hours || '', notice: s.notice || '', faq: s.faq || '' };
+        state.shop = { name: s.name || 'VELA', whatsapp: s.whatsapp || '', hot: s.hot || '', hours: s.hours || '', notice: s.notice || '', faq: s.faq || '' };
         renderHot(); renderMsgs();
         const bt = document.querySelector('.brand-txt');
         if (bt && bt.firstChild) bt.firstChild.textContent = state.shop.name;
@@ -925,7 +925,7 @@
     const url = location.origin + location.pathname + '?item=' + id;
     const it = state.market.find(x => x.id === id) || state.favItems.find(x => x.id === id) || state.extra[id];
     try {
-      if (navigator.share) { await navigator.share({ title: it ? it.title : 'RE-LOOP', url }); return; }
+      if (navigator.share) { await navigator.share({ title: it ? it.title : 'VELA', url }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     copyText(url);
   }
@@ -1375,7 +1375,7 @@
       renderAccount();
     });
     $('copySecretBtn').addEventListener('click', () => {
-      copyText('RE-LOOP ID: ' + state.cred.id + '\nCode: ' + state.cred.secret);
+      copyText('VELA ID: ' + state.cred.id + '\nCode: ' + state.cred.secret);
     });
     $('recoverBtn').addEventListener('click', recover);
     $('newIdBtn').addEventListener('click', switchNewId);
