@@ -1662,6 +1662,16 @@
     setInterval(tickCountdown, 1000);
     $('oQty').addEventListener('change', updateOrderTotal);
     $('orderSubmit').addEventListener('click', submitOrder);
+    (function () {
+      let ct = {}; try { ct = JSON.parse(lsGet('vela_contact') || '{}'); } catch (e) {}
+      $('cName').value = ct.name || ''; $('cPhone').value = ct.phone || ''; $('cAddr').value = ct.addr || '';
+      $('cSave').addEventListener('click', () => {
+        const name = $('cName').value.trim(), phone = $('cPhone').value.trim(), addr = $('cAddr').value.trim();
+        if ((name && name.length < 2) || (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) || (addr && addr.length < 5)) return toast(t('orderFillAll'));
+        lsSet('vela_contact', JSON.stringify({ name, phone, addr }));
+        toast(t('contactSaved'));
+      });
+    })();
     $('openChatBtn').addEventListener('click', () => openChat(null));
     $('chatBack').addEventListener('click', () => closeChat());
     $('chatSend').addEventListener('click', sendChat);
